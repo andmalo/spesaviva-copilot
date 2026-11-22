@@ -249,7 +249,13 @@ date degli scenari, briefing, soglie, confronto, grafici, sicurezza). Il noteboo
 Benchmark della parte pandas (nessuna chiamata a OpenAI): dataset 1×, 10×, 50×, 100× ottenuti
 duplicando il CSV con negozi nuovi e le stesse date; tempo (mediana di 5 ripetizioni) e picco di
 memoria (tracemalloc) di caricamento e pulizia, validazione, copia per una richiesta, briefing,
-soglie, confronto e tasso di scarto mensile. Scrive `docs/benchmark.md` e `docs/benchmark.png`.
+soglie, confronto e tasso di scarto mensile. Poi il confronto diretto con DuckDB e SQLite. Scrive
+`docs/benchmark.md`, `docs/benchmark.png` e `docs/benchmark_motori.png`.
+- `query_motori.py`: le stesse query in pandas (copia per richiesta, come `app.py`), DuckDB e SQLite
+  (righe di un negozio in un periodo, confronto tra negozi, tasso di scarto mensile);
+  `scrivi_database()` scrive i file dei due database; `impronta()` controlla che i risultati coincidano.
+- `processo_motore.py`: un motore su una dimensione in un processo nuovo, con le stesse librerie del data
+  agent: memoria complessiva (RSS dopo gli import, dopo l'avvio, picco) e tempi delle query.
 
 ---
 

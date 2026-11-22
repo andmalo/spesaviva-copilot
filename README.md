@@ -76,7 +76,7 @@ npm start       # ogni volta che vuoi usare il progetto
 ```
 
 - `npm run setup` crea il `.venv` se manca, installa `requirements-dev.txt`
-  (cioè `requirements.txt` più pytest e Jupyter, che servono per i test),
+  (cioè `requirements.txt` più pytest e Jupyter, che servono per i test, e duckdb e psutil per il benchmark),
   esegue `npm install` in `backend` e `frontend`, avvia ChromaDB,
   indicizza il manuale e ferma ChromaDB. L'indicizzazione usa gli embedding
   OpenAI, quindi si fa **solo se la collezione del manuale non esiste
@@ -296,8 +296,10 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
 - `docs/diario_di_bordo.md` – problemi incontrati, decisioni e motivi
 - `docs/revisione.md` – revisione di sicurezza e correzioni
 - `docs/benchmark.md` – tempi e memoria della parte pandas con dataset fino a 100 volte quello attuale,
-  e quando avrebbe senso passare a DuckDB o SQLite (si rigenera con
-  `.\.venv\Scripts\python.exe data_agent\benchmark\benchmark.py`, senza chiamate a OpenAI)
+  confronto diretto con DuckDB e SQLite sulle stesse query (con la memoria complessiva dei processi)
+  e quando avrebbe senso cambiare motore (si rigenera con
+  `.\.venv\Scripts\python.exe data_agent\benchmark\benchmark.py`, senza chiamate a OpenAI; servono
+  duckdb e psutil, già in `requirements-dev.txt`)
 - `test/domande_test.md` – le 20 domande di test e i risultati
 - `test/esperimento_modelli.md` – confronto tra gpt-4.1-mini e gpt-4.1
 - `backend/riepilogo_feedback.js` – riepilogo delle valutazioni con i pollici, per strumento

@@ -402,3 +402,49 @@
   produzione avvia.mjs aspetta fino a 5 minuti per servizio (in locale
   restano 2, per vedere presto un errore vero). Con 512 MB e 0,5 CPU
   il contenitore usa 272 MB.
+
+## 2026-11-22 – Secondo riscontro dei docenti: benchmark con DuckDB e SQLite
+- Osservazione: per decidere se passare a DuckDB o SQLite mancavano un
+  confronto diretto con queste alternative e la memoria complessiva.
+- Soluzione (data_agent/benchmark/query_motori.py e
+  processo_motore.py, integrati in benchmark.py):
+  - le stesse tre query in pandas, DuckDB e SQLite: righe di un negozio
+    in 4 settimane, confronto tra negozi su un mese, tasso di scarto
+    mensile. È l'accesso ai dati che pesa a ogni richiesta; la logica
+    Python che viene dopo sarebbe uguale con qualsiasi motore;
+  - pandas come oggi nel data agent (dati in memoria, copia a ogni
+    richiesta); DuckDB e SQLite con i dati scritti una volta in un file
+    e solo la query a ogni richiesta;
+  - i risultati dei tre motori devono coincidere: il benchmark lo
+    controlla e si ferma se non è così;
+  - memoria complessiva: ogni motore in un processo nuovo che carica le
+    stesse librerie del data agent; RSS dopo gli import, dopo l'avvio e
+    picco (psutil). duckdb e psutil solo in requirements-dev.txt.
+- Errori miei trovati durante la misura:
+  - la prima versione della query pandas raggruppava i mesi con
+    strftime, che trasforma ogni data in testo: a 100× costava 2,1 s
+    contro 0,3 s con to_period (come nel resto del benchmark). Il
+    confronto era ingiusto verso pandas; corretto;
+  - nel grafico la memoria in scala logaritmica non mostrava nessun
+    valore tra 200 e 512 MB: ora è in scala lineare da 0.
+- Problema nelle misure: con il portatile a batteria i tempi
+  cambiavano fino a 3-5 volte tra un momento e l'altro (la copia dei
+  dati a 100×: 0,97 s a batteria, 0,19 s con l'alimentatore), e le due
+  sezioni del documento si contraddicevano. Rimedi: motori eseguiti in
+  3 processi ciascuno, a rotazione, con la mediana; misure finali con
+  l'alimentatore collegato, e lo script ora scrive nel documento se il
+  PC era a batteria.
+- Risultati (alimentatore collegato), a 100× (437.500 righe):
+  - query più lenta per richiesta: pandas 0,31 s, DuckDB 0,014 s
+    (23 volte più veloce, quasi costante da 1× a 100×), SQLite 0,35 s
+    (veloce sulle righe di un negozio grazie all'indice, lento sulle
+    aggregazioni di tutti i dati);
+  - memoria del processo al picco: pandas 435 MB (85% dei 512 MB di
+    Render), DuckDB 246 MB, SQLite 199 MB; le sole librerie del data
+    agent occupano 193 MB.
+- Conclusione dai numeri: fino a 100× pandas resta sotto 1 s e sotto
+  512 MB, quindi cambiare non è necessario a queste dimensioni; il
+  limite più vicino è la memoria. DuckDB è il candidato se i dati
+  crescono: tempo quasi costante e circa 190 MB in meno, al costo di
+  preparare il file quando cambia il CSV (0,5 s a 100×) e di riscrivere
+  in SQL l'accesso ai dati.

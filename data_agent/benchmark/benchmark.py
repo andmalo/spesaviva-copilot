@@ -8,8 +8,11 @@ di memoria (tracemalloc, in un'esecuzione a parte) di:
 (le ripetizioni sono fatte a rotazione su tutte le dimensioni)
 caricamento e pulizia, validazione, copia dei dati per una richiesta, briefing, controllo delle soglie,
 confronto tra negozi e una tipica analisi pandas (tasso di scarto mensile per reparto).
+Poi confronta pandas con DuckDB e SQLite sulle stesse query (query_motori.py), ogni motore in un processo
+nuovo (processo_motore.py) per misurare la memoria complessiva del processo.
 
-Scrive docs/benchmark.md (tabelle, sistema, conclusioni) e docs/benchmark.png (grafico).
+Scrive docs/benchmark.md (tabelle, sistema, conclusioni), docs/benchmark.png e docs/benchmark_motori.png.
+Servono duckdb e psutil (requirements-dev.txt).
 
 Uso (dalla cartella principale del progetto, con il .venv attivo):
     python data_agent/benchmark/benchmark.py
@@ -18,6 +21,7 @@ Uso (dalla cartella principale del progetto, con il .venv attivo):
 
 import argparse
 import gc
+import json
 import pickle
 import platform
 import re
@@ -45,6 +49,10 @@ import pandas as pd  # noqa: E402
 import validazione  # noqa: E402
 from briefing import confronta_negozi, controlla_soglie, prepara_briefing  # noqa: E402
 from pulizia import REPARTI_SCARTI, REPARTI_VENDITE, pulisci_dati  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import query_motori as qm  # noqa: E402
+from query_motori import copia_per_richiesta  # noqa: E402
 
 PERCORSO_CSV = CARTELLA_PROGETTO / "data" / "dati_negozi.csv"
 DOCUMENTO = CARTELLA_PROGETTO / "docs" / "benchmark.md"
@@ -105,15 +113,6 @@ def genera_dataset(grezzo: pd.DataFrame, fattore: int) -> pd.DataFrame:
 # Operazioni misurate
 # ---------------------------------------------------------------------------
 
-def copia_per_richiesta(dati: bytes, fino_a: date) -> pd.DataFrame:
-    """Come nuova_copia_dati() in app.py: copia nuova dai bytes, tagliata a "ieri" dello scenario."""
-    df = pickle.loads(dati)
-    df = df[df["data"].dt.date <= fino_a].copy()
-    parziale = df["settimana"].notna() & ((df["settimana"] + pd.Timedelta(days=6)).dt.date > fino_a)
-    df.loc[parziale, "settimana"] = pd.NaT
-    return df.reset_index(drop=True)
-
-
 def tasso_scarto_mensile(df: pd.DataFrame) -> pd.DataFrame:
     """Tipica analisi pandas: tasso di scarto mensile per reparto (scarti / vendite × 100), tutti i negozi."""
     mese = df["data"].dt.to_period("M")
@@ -162,6 +161,7 @@ def prepara_dimensione(grezzo: pd.DataFrame, fattore: int, cartella: Path) -> di
         validazione.controlla_valori(df, report, len(grezzo_letto), oggi=date(2026, 11, 13))
 
     return {
+        "file_csv": percorso, "database": prepara_database(df, fattore, cartella),
         "fattore": fattore, "righe_csv": righe, "righe_pulite": len(df), "negozi": df["negozio"].nunique(),
         "mb_dataframe": df.memory_usage(deep=True).sum() / 1024 ** 2, "mb_pickle": len(dati) / 1024 ** 2,
         "funzioni": {
@@ -189,7 +189,7 @@ def misura_tutto(dimensioni: list[dict], ripetizioni: int) -> list[dict]:
     print("Memoria (tracemalloc)", flush=True)
     risultati = []
     for d in dimensioni:
-        r = {k: v for k, v in d.items() if k != "funzioni"}
+        r = {k: v for k, v in d.items() if k not in ("funzioni", "file_csv", "database")}
         r["operazioni"] = {}
         for chiave, nome in OPERAZIONI:
             serie = tempi[(d["fattore"], chiave)]
@@ -202,12 +202,236 @@ def misura_tutto(dimensioni: list[dict], ripetizioni: int) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Confronto tra motori: pandas, DuckDB, SQLite (processi separati, memoria complessiva)
+# ---------------------------------------------------------------------------
+
+MOTORI = [("pandas", "pandas (come oggi)"), ("duckdb", "DuckDB"), ("sqlite", "SQLite")]
+NOMI_QUERY = {"periodo_negozio": "Righe di un negozio in 4 settimane",
+              "confronto_negozi": "Confronto tra negozi su un mese",
+              "scarto_mensile": "Tasso di scarto mensile per reparto"}
+PROCESSO_MOTORE = Path(__file__).resolve().parent / "processo_motore.py"
+GRAFICO_MOTORI = CARTELLA_PROGETTO / "docs" / "benchmark_motori.png"
+
+
+def prepara_database(df: pd.DataFrame, fattore: int, cartella: Path) -> dict:
+    """Scrive i file DuckDB e SQLite di una dimensione (una volta, quando cambia il CSV): tempo e dimensione."""
+    file, preparazione = {}, {}
+    for motore in ("duckdb", "sqlite"):
+        percorso = cartella / f"dati_{fattore}x.{motore}"
+        inizio = time.perf_counter()
+        qm.scrivi_database(df, motore, percorso)
+        preparazione[motore] = {"secondi": time.perf_counter() - inizio, "mb_file": percorso.stat().st_size / 1024 ** 2}
+        file[motore] = percorso
+    return {"file": file, "preparazione": preparazione}
+
+
+GIRI_MOTORI = 3  # processi per motore e dimensione, a rotazione
+
+
+def un_processo(motore: str, file_dati: Path, ripetizioni: int) -> dict:
+    uscita = subprocess.run([sys.executable, "-W", "ignore", str(PROCESSO_MOTORE), motore, str(file_dati),
+                             str(ripetizioni)], capture_output=True, text=True, check=True)
+    return json.loads(uscita.stdout.strip().splitlines()[-1])
+
+
+def confronta_motori(dimensioni: list[dict], ripetizioni: int, giri: int = GIRI_MOTORI) -> None:
+    """Ogni motore gira in un processo nuovo, GIRI volte, A ROTAZIONE con gli altri motori e le altre dimensioni:
+    un rallentamento del PC durante la misura colpisce tutti i motori allo stesso modo (come per la prima parte).
+    Tempi: mediana delle mediane dei processi (tra parentesi minimo e massimo di tutte le ripetizioni);
+    memoria: mediana dei processi. I risultati delle query devono coincidere tra i motori."""
+    esecuzioni = {(d["fattore"], m): [] for d in dimensioni for m, _ in MOTORI}
+    for giro in range(1, giri + 1):
+        print(f"Giro {giro} di {giri}", flush=True)
+        for d in dimensioni:
+            for motore, nome in MOTORI:
+                file_dati = d["file_csv"] if motore == "pandas" else d["database"]["file"][motore]
+                dati = un_processo(motore, file_dati, ripetizioni)
+                esecuzioni[(d["fattore"], motore)].append(dati)
+                print(f"  {d['fattore']:>3}× {nome:<20} " + "  ".join(
+                    f"{q[:8]} {statistics.median(t):.3f} s" for q, t in dati["tempi"].items())
+                    + f"  picco {dati['mb_picco']:6.0f} MB", flush=True)
+    for d in dimensioni:
+        d["motori"] = {}
+        for motore, _ in MOTORI:
+            processi = esecuzioni[(d["fattore"], motore)]
+            d["motori"][motore] = {
+                **{campo: statistics.median(p[campo] for p in processi)
+                   for campo in ("mb_import", "mb_avvio", "mb_picco", "secondi_avvio")},
+                "query": {q: {"secondi": statistics.median(statistics.median(p["tempi"][q]) for p in processi),
+                              "min": min(min(p["tempi"][q]) for p in processi),
+                              "max": max(max(p["tempi"][q]) for p in processi)} for q in qm.QUERY},
+                "impronte": processi[0]["impronte"],
+            }
+            if any(p["impronte"] != processi[0]["impronte"] for p in processi):
+                raise SystemExit(f"Risultati diversi tra due processi di {motore} a {d['fattore']}×")
+        impronte = {m: d["motori"][m]["impronte"] for m, _ in MOTORI}
+        if len({json.dumps(v, sort_keys=True) for v in impronte.values()}) != 1:
+            raise SystemExit(f"Risultati diversi tra i motori a {d['fattore']}×: {impronte}")
+
+
+def stile_asse(asse, righe: list[int], risultati: list[dict], titolo: str) -> None:
+    asse.set_facecolor(SUPERFICIE)
+    asse.set_xscale("log")
+    asse.set_yscale("log")
+    asse.set_xticks(righe, [f"{r:,}".replace(",", ".") + f"\n({f['fattore']}×)" for r, f in zip(righe, risultati)])
+    asse.minorticks_off()
+    asse.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+        lambda v, _: numero(v, 3 if v < 0.01 else 2 if v < 0.1 else 1 if v < 1 else 0)))
+    asse.set_title(titolo, color=TESTO, fontsize=10, loc="left")
+    asse.tick_params(colors=TESTO_SECONDARIO, labelsize=8)
+    asse.grid(True, color=GRIGLIA, linewidth=0.8)
+    for lato in ("top", "right"):
+        asse.spines[lato].set_visible(False)
+    for lato in ("left", "bottom"):
+        asse.spines[lato].set_color(GRIGLIA)
+
+
+def disegna_grafico_motori(risultati: list[dict]) -> None:
+    """Quattro pannelli: tempo di ciascuna query per richiesta e memoria complessiva al picco, per motore."""
+    righe = [r["righe_csv"] for r in risultati]
+    figura, assi = plt.subplots(2, 2, figsize=(12, 8.4), facecolor=SUPERFICIE)
+    pannelli = [(q, f"{n} (secondi per richiesta)") for q, n in NOMI_QUERY.items()] + [(None, "Memoria del processo al picco (MB, scala lineare)")]
+    for asse, (query, titolo) in zip(assi.ravel(), pannelli):
+        for (motore, nome), colore in zip(MOTORI, COLORI):
+            valori = [r["motori"][motore]["query"][query]["secondi"] if query else r["motori"][motore]["mb_picco"]
+                      for r in risultati]
+            asse.plot(righe, valori, color=colore, linewidth=2, marker="o", markersize=6,
+                      markeredgecolor=SUPERFICIE, markeredgewidth=1.5, label=nome)
+        limite, etichetta = (LIMITE_MB, "512 MB (Render gratuito)") if query is None else (LIMITE_SECONDI, "1 s")
+        asse.axhline(limite, color=TESTO_SECONDARIO, linewidth=1, linestyle="--")
+        stile_asse(asse, righe, risultati, titolo)
+        if query is None:
+            # Memoria in scala lineare da 0: tra 200 e 512 MB la scala logaritmica non mostrerebbe valori
+            asse.set_yscale("linear")
+            asse.set_ylim(0, LIMITE_MB * 1.12)
+            asse.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: numero(v)))
+            asse.text(righe[0], limite * 0.95, etichetta, color=TESTO_SECONDARIO, fontsize=8, va="top")
+        else:
+            asse.text(righe[0], limite * 1.08, etichetta, color=TESTO_SECONDARIO, fontsize=8)
+    gestori, nomi = assi[0][0].get_legend_handles_labels()
+    figura.legend(gestori, nomi, loc="lower center", ncol=3, frameon=False, fontsize=9, labelcolor=TESTO)
+    figura.suptitle("pandas, DuckDB e SQLite sulle stesse query (scala logaritmica)", color=TESTO, fontsize=12,
+                    x=0.01, ha="left")
+    figura.tight_layout(rect=(0, 0.05, 1, 0.96))
+    figura.savefig(GRAFICO_MOTORI, dpi=130, facecolor=SUPERFICIE)
+    plt.close(figura)
+
+
+def sezione_motori(risultati: list[dict], ripetizioni: int) -> list[str]:
+    testo = [
+        "## Confronto con DuckDB e SQLite", "",
+        "Le stesse domande con tre motori, ognuno in un **processo Python nuovo** che carica le stesse librerie del "
+        "data agent (pandas, matplotlib, LangChain, FastAPI): così la memoria del processo è quella complessiva "
+        "(librerie + dati + motore), non solo quella allocata da un'operazione.", "",
+        "- **pandas (come oggi)**: all'avvio legge il CSV, lo pulisce e tiene i dati in memoria in bytes; a ogni "
+        "richiesta fa una copia dei dati e poi la query (`data_agent/app.py`).",
+        "- **DuckDB** e **SQLite**: i dati puliti si scrivono una volta in un file di database (quando cambia il CSV); "
+        "all'avvio il servizio apre il file; a ogni richiesta esegue solo la query. SQLite ha un indice su "
+        "(negozio, data); DuckDB legge per colonne e non ne ha bisogno.", "",
+        "Query (`data_agent/benchmark/query_motori.py`), l'accesso ai dati che pesa a ogni richiesta: righe di NEG01 "
+        "dal 3 al 31 agosto 2026 (la finestra che usano briefing e controllo soglie), tassi di scarto per reparto di "
+        "ogni negozio ad agosto 2026 (confronto tra negozi), tasso di scarto mensile per reparto. La logica Python "
+        "che viene dopo (soglie del manuale, giorni consecutivi, testi) sarebbe uguale con qualsiasi motore: il suo "
+        "costo è nelle tabelle sopra. **I risultati dei tre motori sono stati controllati: coincidono** per ogni "
+        "query e ogni dimensione (altrimenti il benchmark si ferma).", "",
+        f"Tempo: ogni motore gira in {GIRI_MOTORI} processi nuovi, a rotazione con gli altri motori e le altre "
+        f"dimensioni, ognuno con {ripetizioni} ripetizioni delle query; mediana delle mediane (tra parentesi minimo "
+        "e massimo di tutte le ripetizioni). Memoria: mediana dei processi; RSS del processo (psutil). "
+        "Il picco è il massimo dall'avvio del processo (peak working set su "
+        "Windows, ru_maxrss su Linux).", "",
+        "### Tempo per richiesta", "",
+        "| Query | Motore | " + " | ".join(f"{r['fattore']}×" for r in risultati) + " |",
+        "|---|---|" + "---:|" * len(risultati),
+    ]
+    for query, nome_query in NOMI_QUERY.items():
+        for motore, nome in MOTORI:
+            celle = " | ".join(f"{numero(r['motori'][motore]['query'][query]['secondi'], 3)} s "
+                               f"({numero(r['motori'][motore]['query'][query]['min'], 3)}–"
+                               f"{numero(r['motori'][motore]['query'][query]['max'], 3)})" for r in risultati)
+            testo.append(f"| {nome_query} | {nome} | {celle} |")
+    testo += ["", "### Memoria complessiva del processo", "",
+              "Dopo gli import (librerie del data agent) / dopo l'avvio (dati pronti) / **picco**.", "",
+              "| Motore | " + " | ".join(f"{r['fattore']}×" for r in risultati) + " |",
+              "|---|" + "---:|" * len(risultati)]
+    for motore, nome in MOTORI:
+        celle = " | ".join(f"{numero(r['motori'][motore]['mb_import'])} / {numero(r['motori'][motore]['mb_avvio'])} / "
+                           f"**{numero(r['motori'][motore]['mb_picco'])}** MB" for r in risultati)
+        testo.append(f"| {nome} | {celle} |")
+    testo += ["", "### Avvio del servizio e preparazione dei dati", "",
+              "| | " + " | ".join(f"{r['fattore']}×" for r in risultati) + " |",
+              "|---|" + "---:|" * len(risultati)]
+    for motore, nome in MOTORI:
+        testo.append(f"| Avvio, {nome} | " + " | ".join(
+            f"{numero(r['motori'][motore]['secondi_avvio'], 2)} s" for r in risultati) + " |")
+    for motore, nome in MOTORI[1:]:
+        testo.append(f"| Preparazione del file {nome} (una volta) | " + " | ".join(
+            f"{numero(r['database']['preparazione'][motore]['secondi'], 2)} s · "
+            f"{numero(r['database']['preparazione'][motore]['mb_file'], 1)} MB" for r in risultati) + " |")
+    testo += ["", "![Tempo per query e memoria complessiva, pandas, DuckDB e SQLite](benchmark_motori.png)", ""]
+    return testo
+
+
+def conclusioni_motori(risultati: list[dict]) -> list[str]:
+    """Quando cambiare motore: solo dai numeri del confronto."""
+    ultimo = risultati[-1]
+    lenta = lambda r, m: max(r["motori"][m]["query"].values(), key=lambda v: v["secondi"])["secondi"]  # noqa: E731
+    testo = ["**Quando passare a DuckDB o SQLite (dal confronto diretto).**"]
+    for r in risultati:
+        testo.append(f"- {r['fattore']}× ({numero(r['righe_csv'])} righe): query più lenta per richiesta "
+                     + ", ".join(f"{nome} {numero(lenta(r, m), 3)} s" for m, nome in MOTORI)
+                     + "; memoria al picco " + ", ".join(f"{nome} {numero(r['motori'][m]['mb_picco'])} MB"
+                                                         for m, nome in MOTORI) + ".")
+    pandas_oltre = next((r for r in risultati if lenta(r, "pandas") > LIMITE_SECONDI), None)
+    memoria_oltre = next((r for r in risultati if r["motori"]["pandas"]["mb_picco"] > LIMITE_MB), None)
+    migliore = min(("duckdb", "sqlite"), key=lambda m: lenta(ultimo, m))
+    nome_migliore = dict(MOTORI)[migliore]
+    rapporto = lenta(ultimo, "pandas") / lenta(ultimo, migliore)
+    testo.append(f"- A {ultimo['fattore']}× la query più lenta con {nome_migliore} è {numero(rapporto, 0)} volte più "
+                 f"veloce che con pandas ({numero(lenta(ultimo, migliore), 3)} s contro "
+                 f"{numero(lenta(ultimo, 'pandas'), 3)} s), e il processo usa "
+                 f"{numero(ultimo['motori']['pandas']['mb_picco'] - ultimo['motori'][migliore]['mb_picco'])} MB in meno al picco.")
+    # Andamento e margine di memoria: dipendono poco dalla velocità del PC, a differenza dei secondi
+    primo = risultati[0]
+    testo.append(f"- Da {primo['fattore']}× a {ultimo['fattore']}× ({numero(ultimo['righe_csv'] / primo['righe_csv'])} volte le righe) "
+                 "la query più lenta passa " + ", ".join(
+                     f"con {nome} da {numero(lenta(primo, m), 3)} a {numero(lenta(ultimo, m), 3)} s "
+                     f"({numero(lenta(ultimo, m) / lenta(primo, m))} volte)" for m, nome in MOTORI)
+                 + ": con pandas il costo cresce con i dati, perché ogni richiesta copia tutti i dati.")
+    testo.append(f"- Memoria al picco a {ultimo['fattore']}×, rispetto ai {LIMITE_MB} MB di Render: " + ", ".join(
+        f"{nome} {numero(ultimo['motori'][m]['mb_picco'])} MB ({numero(ultimo['motori'][m]['mb_picco'] / LIMITE_MB * 100)}%)"
+        for m, nome in MOTORI) + f". Già le librerie del data agent, prima dei dati, occupano "
+        f"{numero(ultimo['motori']['pandas']['mb_import'])} MB.")
+    if pandas_oltre or memoria_oltre:
+        soglia = min([r for r in (pandas_oltre, memoria_oltre) if r], key=lambda r: r["righe_csv"])
+        motivo = ("una query supera 1 s" if pandas_oltre is soglia else "") + \
+                 (" e " if pandas_oltre is soglia and memoria_oltre is soglia else "") + \
+                 (f"il processo supera {LIMITE_MB} MB" if memoria_oltre is soglia else "")
+        testo.append(f"- Con pandas, a {soglia['fattore']}× {motivo}: da questa dimensione conviene passare a "
+                     f"{nome_migliore}, che sugli stessi dati resta sotto le soglie.")
+    else:
+        testo.append(f"- Con pandas nessuna query supera 1 s e il processo resta sotto {LIMITE_MB} MB fino a "
+                     f"{ultimo['fattore']}×: per l'accesso ai dati cambiare motore non è necessario, anche se "
+                     f"{nome_migliore} è più veloce.")
+    prep = ultimo["database"]["preparazione"][migliore]
+    testo.append(f"- Il costo di {nome_migliore}: preparare il file quando cambia il CSV ({numero(prep['secondi'], 1)} s "
+                 f"e {numero(prep['mb_file'], 1)} MB a {ultimo['fattore']}×) e riscrivere in SQL l'accesso ai dati; la "
+                 "pulizia resta in pandas, fatta una volta prima di scrivere il file.")
+    return testo
+
+
+# ---------------------------------------------------------------------------
 # Sistema
 # ---------------------------------------------------------------------------
 
 def info_sistema() -> dict:
     info = {"python": platform.python_version(), "pandas": pd.__version__, "numpy": np.__version__,
-            "sistema": platform.platform(), "pc": None, "cpu": platform.processor() or None, "ram": None}
+            "sistema": platform.platform(), "pc": None, "cpu": platform.processor() or None, "ram": None,
+            "duckdb": __import__("duckdb").__version__, "sqlite": __import__("sqlite3").sqlite_version,
+            "alimentazione": None}
+    # A batteria la frequenza della CPU cambia molto (tempi fino a 3-5 volte diversi): si annota
+    batteria = __import__("psutil").sensors_battery()
+    if batteria is not None:
+        info["alimentazione"] = "alimentatore collegato" if batteria.power_plugged else "a batteria"
     if platform.system() == "Windows":
         comando = ("$c=Get-CimInstance Win32_ComputerSystem; $p=Get-CimInstance Win32_Processor | Select-Object -First 1; "
                    "Write-Output ($c.Manufacturer + ' ' + $c.Model); Write-Output $p.Name; "
@@ -360,39 +584,24 @@ def conclusioni(risultati: list[dict]) -> list[str]:
     memoria_oltre = residente + picco_richiesta > LIMITE_MB or picco_avvio > LIMITE_MB
     testo.append(f"- Nessuna di queste misure supera {LIMITE_MB} MB fino a {ultimo['fattore']}×." if not memoria_oltre else
                  f"- A {ultimo['fattore']}× si supera {LIMITE_MB} MB.")
-    testo.append("- Queste cifre non comprendono la memoria già occupata dal processo (Python, pandas, LangChain, "
-                 "matplotlib), che qui non è misurata: il margine reale sotto i 512 MB è quindi minore.")
+    testo.append("- Queste cifre (tracemalloc) non comprendono la memoria già occupata dal processo; la memoria "
+                 "complessiva del processo è misurata nel confronto con DuckDB e SQLite, sopra.")
 
-    testo += ["", "**Quando passare a DuckDB o SQLite.**"]
-    if oltre:
-        prima = min(oltre, key=lambda r: r["righe_csv"])
-        indice = risultati.index(prima)
-        ultima_ok = risultati[indice - 1] if indice else None
-        if ultima_ok:
-            testo.append(f"- Fino a {ultima_ok['fattore']}× ({numero(ultima_ok['righe_csv'])} righe) ogni richiesta resta "
-                         "sotto 1 s e la memoria sotto 512 MB: con questi numeri pandas basta e cambiare non serve.")
-        testo.append(f"- Da {prima['fattore']}× ({numero(prima['righe_csv'])} righe) alcune richieste superano 1 s "
-                     "(vedi sopra): è la dimensione da cui avrebbe senso valutare un database come DuckDB o SQLite, "
-                     "che a ogni richiesta leggerebbe solo le righe del periodo e del negozio invece di copiare tutti i "
-                     "dati. Quanto si guadagni davvero non è misurato qui: andrebbe verificato con lo stesso benchmark.")
-    else:
-        testo.append(f"- Fino a {ultimo['fattore']}× ({numero(ultimo['righe_csv'])} righe) ogni richiesta resta sotto 1 s: "
-                     "con questi numeri pandas basta e cambiare non serve.")
-    if memoria_oltre:
-        testo.append(f"- Anche la memoria supera {LIMITE_MB} MB: un motore su disco eviterebbe di tenere tutto in memoria.")
+    testo += [""] + conclusioni_motori(risultati)
     testo += ["", "Limiti di queste misure: i tempi sono del PC indicato sopra; il piano gratuito di Render ha 0,1 CPU "
               "e qui non è misurato. Su un portatile i tempi cambiano anche tra un'esecuzione e l'altra (frequenza "
               "della CPU, alimentazione, altri programmi): contano l'ordine di grandezza e le soglie, non il millesimo "
-              "di secondo. tracemalloc conta la memoria allocata da Python e numpy durante l'operazione."]
+              "di secondo. tracemalloc conta la memoria allocata da Python e numpy durante l'operazione; la RSS del "
+              "confronto tra motori è la memoria dell'intero processo."]
     return testo
 
 
 def scrivi_documento(risultati: list[dict], sistema: dict, ripetizioni: int, durata: float) -> None:
     righe = [
-        "# Benchmark delle prestazioni (parte pandas del data agent)",
+        "# Benchmark delle prestazioni (parte pandas del data agent, confronto con DuckDB e SQLite)",
         "",
         f"Generato da `data_agent/benchmark/benchmark.py` il {datetime.now():%d/%m/%Y alle %H:%M}, "
-        f"in {numero(durata / 60, 1)} minuti. Nessuna chiamata a OpenAI: si misura solo la parte pandas.",
+        f"in {numero(durata / 60, 1)} minuti. Nessuna chiamata a OpenAI: si misura solo la parte dei dati.",
         "",
         "## Come sono fatti i dataset",
         "",
@@ -418,7 +627,9 @@ def scrivi_documento(risultati: list[dict], sistema: dict, ripetizioni: int, dur
               f"- Processore: {sistema['cpu'] or 'non rilevato'}",
               f"- Memoria: {sistema['ram'] or 'non rilevata'}",
               f"- Sistema operativo: {sistema['sistema']}",
-              f"- Python {sistema['python']}, pandas {sistema['pandas']}, numpy {sistema['numpy']}",
+              f"- Alimentazione: {sistema['alimentazione'] or 'non rilevata'}",
+              f"- Python {sistema['python']}, pandas {sistema['pandas']}, numpy {sistema['numpy']}, "
+              f"DuckDB {sistema['duckdb']}, SQLite {sistema['sqlite']}",
               "", "## Tempo (mediana)", ""]
     righe += ["Mediana delle ripetizioni; tra parentesi il minimo e il massimo.", ""]
     righe += tabella(risultati, "secondi", 3, "s")
@@ -428,8 +639,9 @@ def scrivi_documento(risultati: list[dict], sistema: dict, ripetizioni: int, dur
     righe += tabella_per_richiesta(risultati)
     righe += ["", "## Grafico", "", "![Tempo e picco di memoria per operazione e dimensione](benchmark.png)", "",
               "Le linee tratteggiate sono le soglie di 1 secondo e 512 MB. Scala logaritmica su entrambi gli assi: "
-              "una retta con pendenza 1 vuol dire tempo (o memoria) proporzionale alle righe.", "",
-              "## Quando cambiare tecnologia", ""]
+              "una retta con pendenza 1 vuol dire tempo (o memoria) proporzionale alle righe.", ""]
+    righe += sezione_motori(risultati, ripetizioni)
+    righe += ["## Quando cambiare tecnologia", ""]
     righe += conclusioni(risultati)
     DOCUMENTO.write_text("\n".join(righe) + "\n", encoding="utf-8")
 
@@ -451,9 +663,15 @@ def main() -> None:
             print(f"Preparazione del dataset {fattore}×", flush=True)
             dimensioni.append(prepara_dimensione(grezzo, fattore, Path(cartella)))
         risultati = misura_tutto(dimensioni, argomenti.ripetizioni)
+        print("Confronto tra motori (un processo per motore e dimensione)", flush=True)
+        confronta_motori(dimensioni, argomenti.ripetizioni)
+        for r, d in zip(risultati, dimensioni):
+            r["motori"], r["database"] = d["motori"], d["database"]
     disegna_grafico(risultati)
+    disegna_grafico_motori(risultati)
     scrivi_documento(risultati, sistema, argomenti.ripetizioni, time.perf_counter() - inizio)
-    print(f"Scritti {DOCUMENTO.relative_to(CARTELLA_PROGETTO)} e {GRAFICO.relative_to(CARTELLA_PROGETTO)}")
+    print(f"Scritti {DOCUMENTO.relative_to(CARTELLA_PROGETTO)}, {GRAFICO.relative_to(CARTELLA_PROGETTO)} e "
+          f"{GRAFICO_MOTORI.relative_to(CARTELLA_PROGETTO)}")
 
 
 if __name__ == "__main__":
