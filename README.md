@@ -155,6 +155,10 @@ solo al livello `debug` compaiono le prime 200 battute della domanda.
 `/api/health`, `/api/scenari` e i grafici, chiamati spesso, hanno la riga
 di fine richiesta al livello `debug`.
 
+Tutti i dettagli sono in [`docs/log.md`](docs/log.md): cosa mostra ogni
+livello, i campi di ogni riga, come seguire una richiesta nei due servizi
+(anche su Render), l'elenco dei messaggi e le ricerche più utili.
+
 ### Cache delle risposte
 
 Le risposte della chat restano in una cache in memoria (LRU), configurabile nel `.env`:
@@ -295,6 +299,7 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
 - `docs/mappa_del_codice.md` – a cosa serve ogni file e il percorso di una richiesta
 - `docs/diario_di_bordo.md` – problemi incontrati, decisioni e motivi
 - `docs/revisione.md` – revisione di sicurezza e correzioni
+- `docs/log.md` – impostazioni dei log (`LOG_LEVEL`, `LOG_FORMAT`), campi, messaggi, come seguire una richiesta
 - `docs/benchmark.md` – tempi e memoria della parte pandas con dataset fino a 100 volte quello attuale,
   confronto diretto con DuckDB e SQLite sulle stesse query (con la memoria complessiva dei processi)
   e quando avrebbe senso cambiare motore (si rigenera con

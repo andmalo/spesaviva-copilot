@@ -133,7 +133,8 @@ Solo domande identiche dopo la normalizzazione, mai "simili" per significato.
 - Cosa non si salva lo decide `orchestratore.motivoNonInCache()` (errori, filtro, numeri senza strumenti).
 
 ### `log.js`
-Log strutturato (pino), livello e formato da `LOG_LEVEL` e `LOG_FORMAT`.
+Log strutturato (pino), livello e formato da `LOG_LEVEL` e `LOG_FORMAT` (impostazioni, campi e
+messaggi documentati in `docs/log.md`).
 - `logger`, `creaLogger()`: ogni riga passa da `oscura()` (filtro dei segreti: "sk-..." e valori
   delle variabili riservate) e poi è scritta in JSON o in formato leggibile.
 - `archivioContesto`, `contesto()`: contesto della richiesta (AsyncLocalStorage) con requestId,

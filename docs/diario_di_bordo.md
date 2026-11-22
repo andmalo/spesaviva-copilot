@@ -448,3 +448,20 @@
   crescono: tempo quasi costante e circa 190 MB in meno, al costo di
   preparare il file quando cambia il CSV (0,5 s a 100×) e di riscrivere
   in SQL l'accesso ai dati.
+
+## 2026-11-22 – Secondo riscontro dei docenti: documentare i log
+- Osservazione: i log avevano più informazioni, ma le impostazioni non
+  erano documentate (nel README c'era solo una sezione breve).
+- Soluzione: docs/log.md, ricavato dal codice e non a memoria (elenco
+  di tutte le chiamate al logger dei due servizi): LOG_LEVEL e
+  LOG_FORMAT con valori predefiniti e cosa mostra ogni livello; i due
+  formati; i campi comuni e quelli della riga "richiesta completata"
+  del back end e del data agent; come seguire un requestId nei due
+  servizi, anche su Render; il catalogo dei messaggi per livello; cosa
+  non finisce mai nei log (e la regola del filtro dei segreti); le
+  ricerche più utili. Collegato da README, .env.example e mappa.
+- Emersi scrivendo la documentazione, e scritti così come sono:
+  nel formato leggibile l'ora è UTC (un'ora indietro rispetto
+  all'Italia d'inverno); il campo strumenti della riga di fine
+  richiesta resta vuoto per le richieste finite con un errore; i token
+  della richiesta non comprendono gli embedding della ricerca.
