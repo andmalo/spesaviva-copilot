@@ -181,7 +181,7 @@ Servizio FastAPI: configurazione sicura, copia dei dati per ogni richiesta,
 pandas agent e endpoint.
 - Endpoint: `/analizza`, `/briefing`, `/soglie`, `/confronto`, `/scenari/{id}/date`, `/versione` (impronta dei dati, modello, hash del prompt: per la cache del back end), `/health`, `/charts` (grafici).
 - `esegui_analisi()`: crea il pandas agent (max 5 passi, timeout, nessun retry), filtra la risposta, estrae codice e grafico.
-- `nuova_copia_dati()`: copia nuova da bytes con controllo sha256, tagliata a "ieri" dello scenario.
+- `nuova_copia_dati()`: copia nuova da bytes con controllo sha256, tagliata a "ieri" dello scenario; solo per il pandas agent (`/analizza`): gli strumenti fissi leggono da DuckDB.
 - `contiene_dati_riservati()`, `codice_eseguito()`: filtro dei segreti e codice per "Come l'ho calcolato".
 - La chiave OpenAI non va mai in `os.environ` (letta con `dotenv_values`).
 
@@ -204,11 +204,11 @@ ultima settimana completa (lunedì–domenica entro ieri), anche per esteso.
 Tutti i calcoli deterministici, solo pandas: soglie del manuale, briefing,
 riconoscimenti, eccedenze, confronto tra negozi e le regole mostrate all'utente.
 - `SOGLIE`: le soglie copiate dal manuale operativo.
-- `prepara_briefing()`: KPI di ieri, anomalie, stato dei controlli, riconoscimenti, grafico.
+- `prepara_briefing()`: KPI di ieri, anomalie, stato dei controlli, riconoscimenti, grafico. Riceve solo il database: tutte le righe (serie, eccedenze, totali mensili) da DuckDB fino a ieri; calcoli e regole in pandas.
 - `controlla_soglie()`, `testo_soglie()`, `soglie_superate()`: controlli su un periodo qualsiasi. La serie giorno per giorno (`_serie_giornaliera()`, usata anche dal briefing) la seleziona DuckDB fino a ieri; giorni consecutivi, episodi e settimane restano in pandas.
-- `controlla_miglioramenti()`: riconoscimenti (−10% rispetto allo stesso mese dell'anno prima, 2 mesi di fila).
+- `controlla_miglioramenti()`: riconoscimenti (−10% rispetto allo stesso mese dell'anno prima, 2 mesi di fila); righe del negozio da DuckDB, totali per mese in pandas (`_totali_mensili()`).
 - `confronta_negozi()`, `testo_confronto()`: tassi di scarto confrontati tra negozi (solo rapporti). Le righe del periodo le seleziona DuckDB (`Database.righe()`, fino a ieri); somme, rapporti e arrotondamenti restano in pandas.
-- `kpi_periodo()`, `eccedenze_donate()`, `REGOLE_BRIEFING` / `REGOLE_SOGLIE` / `REGOLE_CONFRONTO`.
+- `kpi_periodo()`, `eccedenze_donate()` (righe da DuckDB, somme in pandas), `REGOLE_BRIEFING` / `REGOLE_SOGLIE` / `REGOLE_CONFRONTO`.
 
 ### `grafici.py`
 Grafici disegnati dal codice: l'agente scrive solo una "spec" JSON in fondo

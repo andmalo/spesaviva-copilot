@@ -167,8 +167,9 @@ def controlla_database_dopo_analisi() -> bool:
 
 
 def nuova_copia_dati(fino_a: date) -> pd.DataFrame:
-    """Copia profonda e indipendente dei dati puliti, nuova per ogni richiesta,
-    con i soli giorni fino a fino_a (ieri dello scenario): l'agente non vede il "futuro".
+    """Copia profonda e indipendente dei dati puliti, nuova per ogni analisi del pandas agent
+    (/analizza), con i soli giorni fino a fino_a (ieri dello scenario): l'agente non vede il "futuro".
+    Gli strumenti fissi (briefing, soglie, confronto) non la usano: leggono le righe da DuckDB.
     Se l'impronta non torna (dati alterati), i dati si ricaricano dal CSV."""
     if hashlib.sha256(stato["dati"]).hexdigest() != stato["impronta"]:
         logger.error("Dati in memoria alterati: ricaricati dal CSV")
@@ -505,7 +506,8 @@ def briefing(request: Request, richiesta: RichiestaBriefing | None = None):
     oggi, ieri = date_scenario(scenario)
 
     try:
-        risultato = prepara_briefing(nuova_copia_dati(ieri), database(), scenario["negozio"], oggi, percorso_grafico)
+        # Tutte le righe da DuckDB (fino a ieri): niente copia di tutti i dati
+        risultato = prepara_briefing(database(), scenario["negozio"], oggi, percorso_grafico)
     except ValueError as errore:
         # Messaggio scritto da noi in italiano (es. nessun dato per ieri): si può mostrare
         raise HTTPException(status_code=404, detail=str(errore))
@@ -548,9 +550,9 @@ def soglie(periodo: Periodo):
     ieri = date_scenario(scenario)[1]
     inizio, fine, nota = leggi_periodo(periodo, ieri)
     try:
-        dati = nuova_copia_dati(ieri)
+        # Righe da DuckDB (fino a ieri): niente copia di tutti i dati
         esito = controlla_soglie(database(), scenario["negozio"], inizio, fine, ieri)
-        kpi = kpi_periodo(dati, scenario["negozio"], inizio, fine)
+        kpi = kpi_periodo(database(), scenario["negozio"], inizio, fine, ieri)
     except ValueError as errore:
         raise HTTPException(status_code=404, detail=str(errore))
     except Exception as errore:

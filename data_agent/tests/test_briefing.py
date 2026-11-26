@@ -12,9 +12,9 @@ def tipi(anomalie):
     return [a["tipo"] for a in anomalie]
 
 
-def test_1_settembre_2026_nessuna_anomalia(dati_puliti, tmp_path, database):
+def test_1_settembre_2026_nessuna_anomalia(tmp_path, database):
     grafico = tmp_path / "briefing.png"
-    b = prepara_briefing(dati_puliti.copy(), database, "NEG01", date(2026, 9, 1), grafico)
+    b = prepara_briefing(database, "NEG01", date(2026, 9, 1), grafico)
 
     assert b["kpi"]["data"] == "2026-08-31"
     assert b["kpi"]["giorno_settimana"] == "lunedì"
@@ -32,8 +32,8 @@ def test_1_settembre_2026_nessuna_anomalia(dati_puliti, tmp_path, database):
     assert grafico.exists()
 
 
-def test_17_luglio_2025_ondata_di_caldo(dati_puliti, database):
-    b = prepara_briefing(dati_puliti.copy(), database, "NEG01", date(2025, 7, 17))
+def test_17_luglio_2025_ondata_di_caldo(database):
+    b = prepara_briefing(database, "NEG01", date(2025, 7, 17))
 
     assert tipi(b["anomalie"]) == ["scarti_sopra_soglia"]
     anomalia = b["anomalie"][0]
@@ -42,8 +42,8 @@ def test_17_luglio_2025_ondata_di_caldo(dati_puliti, database):
     assert b["controlli"]["scarti"]["ortofrutta"]["giorni_sopra_soglia"] == 5
 
 
-def test_10_marzo_2026_ritardi_neg03(dati_puliti, database):
-    b = prepara_briefing(dati_puliti.copy(), database, "NEG03", date(2026, 3, 10))
+def test_10_marzo_2026_ritardi_neg03(database):
+    b = prepara_briefing(database, "NEG03", date(2026, 3, 10))
 
     # Ieri era lunedì: si controllano la settimana in corso e quella completa precedente
     assert tipi(b["anomalie"]) == ["consegne_in_ritardo", "consegne_in_ritardo"]
@@ -55,8 +55,8 @@ def test_10_marzo_2026_ritardi_neg03(dati_puliti, database):
     assert b["controlli"]["rotture"]["anomalia"] is False
 
 
-def test_ogni_anomalia_ha_i_campi_richiesti(dati_puliti, database):
-    b = prepara_briefing(dati_puliti.copy(), database, "NEG03", date(2026, 3, 10))
+def test_ogni_anomalia_ha_i_campi_richiesti(database):
+    b = prepara_briefing(database, "NEG03", date(2026, 3, 10))
     for a in b["anomalie"]:
         for campo in ("tipo", "valore", "soglia", "periodo", "testo", "domanda_procedura"):
             assert a[campo], f"campo {campo} vuoto"
@@ -66,8 +66,8 @@ def test_ogni_anomalia_ha_i_campi_richiesti(dati_puliti, database):
 # Riconoscimenti di squadra (miglioramenti duraturi del tasso di scarto)
 # ---------------------------------------------------------------------------
 
-def test_riconoscimento_neg01_panetteria_agosto_2026(dati_puliti, database):
-    b = prepara_briefing(dati_puliti.copy(), database, "NEG01", date(2026, 9, 1))
+def test_riconoscimento_neg01_panetteria_agosto_2026(database):
+    b = prepara_briefing(database, "NEG01", date(2026, 9, 1))
 
     assert len(b["riconoscimenti"]) == 1
     r = b["riconoscimenti"][0]
@@ -86,34 +86,39 @@ def test_riconoscimento_neg01_panetteria_agosto_2026(dati_puliti, database):
     assert b["anomalie"] == []
 
 
+def fine_mese(mese) -> date:
+    """Ultimo giorno del mese: come "ieri" contiene tutti i mesi che controlla_miglioramenti legge."""
+    return pd.Period(mese, freq="M").end_time.date()
+
+
 @pytest.mark.parametrize("ultimo_mese", ["2025-07", "2025-08"])
-def test_nessun_riconoscimento_dopo_ondata_di_caldo(dati_puliti, ultimo_mese):
+def test_nessun_riconoscimento_dopo_ondata_di_caldo(dati_puliti, ultimo_mese, database):
     # Luglio 2025 ha scarti di ortofrutta alti ovunque: nessun negozio deve ricevere riconoscimenti
     # (in questi mesi manca ancora un anno di storico, quindi il controllo non si applica)
     for negozio in sorted(dati_puliti["negozio"].unique()):
-        assert controlla_miglioramenti(dati_puliti, negozio, pd.Period(ultimo_mese, freq="M")) == []
+        assert controlla_miglioramenti(database, negozio, pd.Period(ultimo_mese, freq="M"), fine_mese(ultimo_mese)) == []
 
 
 @pytest.mark.parametrize("ultimo_mese", ["2026-07", "2026-08"])
-def test_ondata_di_caldo_non_crea_falsi_riconoscimenti_un_anno_dopo(dati_puliti, ultimo_mese):
+def test_ondata_di_caldo_non_crea_falsi_riconoscimenti_un_anno_dopo(dati_puliti, ultimo_mese, database):
     # Luglio 2026 si confronta con luglio 2025, gonfiato dall'ondata di caldo: l'ortofrutta di luglio
     # sembra migliorata di circa il 20%, ma serve anche il mese prima, e non deve scattare per nessuno
     for negozio in sorted(dati_puliti["negozio"].unique()):
-        reparti = [r["reparto"] for r in controlla_miglioramenti(dati_puliti, negozio, pd.Period(ultimo_mese, freq="M"))]
+        reparti = [r["reparto"] for r in controlla_miglioramenti(database, negozio, pd.Period(ultimo_mese, freq="M"), fine_mese(ultimo_mese))]
         assert "ortofrutta" not in reparti
 
 
-def test_un_solo_riconoscimento_in_tutto_il_dataset(dati_puliti):
+def test_un_solo_riconoscimento_in_tutto_il_dataset(dati_puliti, database):
     # Verifica dei falsi riconoscimenti: tutti i negozi, reparti e mesi esaminabili
     mesi = pd.period_range("2025-10", "2026-08", freq="M")
     trovati = [(n, str(m), r["reparto"]) for n in sorted(dati_puliti["negozio"].unique())
-               for m in mesi for r in controlla_miglioramenti(dati_puliti, n, m)]
+               for m in mesi for r in controlla_miglioramenti(database, n, m, fine_mese(m))]
     assert trovati == [("NEG01", "2026-08", "panetteria")]
 
 
-def test_nessun_riconoscimento_senza_dati_sufficienti(dati_puliti):
+def test_nessun_riconoscimento_senza_dati_sufficienti(database):
     # Agosto e settembre 2025 non hanno gli stessi mesi dell'anno prima (i dati partono da settembre 2024)
-    assert controlla_miglioramenti(dati_puliti, "NEG01", pd.Period("2025-09", freq="M")) == []
+    assert controlla_miglioramenti(database, "NEG01", pd.Period("2025-09", freq="M"), fine_mese("2025-09")) == []
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +131,7 @@ from briefing import controlla_soglie  # noqa: E402
 from briefing import testo_soglie as descrivi_soglie  # noqa: E402
 
 
-def test_soglie_agosto_2026_trova_la_settimana_con_3_ritardi(dati_puliti, database):
+def test_soglie_agosto_2026_trova_la_settimana_con_3_ritardi(database):
     esito = controlla_soglie(database, "NEG01", date(2026, 8, 1), date(2026, 8, 31), ieri=date(2026, 8, 31))
     raggiunte = [(w["lunedi"], w["consegne_in_ritardo"]) for w in esito["settimane"] if w["consegne_in_ritardo"] >= 3]
     assert raggiunte == [(date(2026, 8, 10), 3)]
@@ -135,14 +140,14 @@ def test_soglie_agosto_2026_trova_la_settimana_con_3_ritardi(dati_puliti, databa
     assert "SOGLIA RAGGIUNTA" in descrivi_soglie(esito)
 
 
-def test_soglie_ondata_di_caldo_luglio_2025(dati_puliti, database):
+def test_soglie_ondata_di_caldo_luglio_2025(database):
     esito = controlla_soglie(database, "NEG01", date(2025, 7, 7), date(2025, 7, 20), ieri=date(2025, 7, 20))
     lunghi = [(e["dal"], e["giorni"]) for e in esito["scarti"]["ortofrutta"] if e["giorni"] >= 3]
     assert (date(2025, 7, 12), 5) in lunghi
     assert esito["scarti_oltre_doppio"]["ortofrutta"]  # almeno un giorno oltre il 10%
 
 
-def test_soglie_fornitore_in_crisi_neg03(dati_puliti, database):
+def test_soglie_fornitore_in_crisi_neg03(database):
     esito = controlla_soglie(database, "NEG03", date(2026, 3, 1), date(2026, 3, 15), ieri=date(2026, 3, 15))
     episodi = [(e["dal"], e["al"]) for e in esito["rotture"]]
     assert (date(2026, 3, 4), date(2026, 3, 5)) in episodi
@@ -150,9 +155,9 @@ def test_soglie_fornitore_in_crisi_neg03(dati_puliti, database):
     assert all(w["consegne_in_ritardo"] >= 3 for w in esito["settimane"])
 
 
-def test_briefing_usa_controlla_soglie_senza_cambiare_risultati(dati_puliti, database):
+def test_briefing_usa_controlla_soglie_senza_cambiare_risultati(database):
     # Il briefing del 10 marzo 2026 (NEG03) resta quello verificato a mano
-    b = prepara_briefing(dati_puliti.copy(), database, "NEG03", date(2026, 3, 10))
+    b = prepara_briefing(database, "NEG03", date(2026, 3, 10))
     assert [(a["tipo"], a["periodo"]) for a in b["anomalie"]] == [
         ("consegne_in_ritardo", "settimana in corso, 9 marzo 2026"),
         ("consegne_in_ritardo", "settimana precedente, dal 2 marzo 2026 all'8 marzo 2026"),
@@ -173,8 +178,8 @@ from briefing import testo_kpi as descrivi_kpi  # noqa: E402
     # 2-8 marzo 2026: 13,8 + 12,7 + 27,9 + 25,5 + 20,3 + 25,4 + 21,5
     ("NEG03", date(2026, 3, 10), 24.0, "2026-03-02", "2026-03-08", 147.1),
 ])
-def test_eccedenze_donate_nel_briefing(dati_puliti, negozio, oggi, ieri_kg, dal, al, settimana_kg, database):
-    e = prepara_briefing(dati_puliti.copy(), database, negozio, oggi)["kpi"]["eccedenze_donate_kg"]
+def test_eccedenze_donate_nel_briefing(negozio, oggi, ieri_kg, dal, al, settimana_kg, database):
+    e = prepara_briefing(database, negozio, oggi)["kpi"]["eccedenze_donate_kg"]
     assert e == {"ieri": ieri_kg, "settimana": settimana_kg, "settimana_dal": dal, "settimana_al": al,
                  "giorni_con_dati": 7}
 
@@ -186,12 +191,12 @@ def test_ultima_settimana_completa_se_ieri_e_domenica():
     assert ultima_settimana_completa(date(2026, 8, 29)) == (date(2026, 8, 17), date(2026, 8, 23))
 
 
-def test_eccedenze_settimana_uguali_a_quelle_del_report(dati_puliti):
+def test_eccedenze_settimana_uguali_a_quelle_del_report(database):
     # Il report usa i KPI dell'ultima settimana completa: stessi kg del briefing
-    kpi = kpi_periodo(dati_puliti, "NEG01", date(2026, 8, 24), date(2026, 8, 30))
+    kpi = kpi_periodo(database, "NEG01", date(2026, 8, 24), date(2026, 8, 30), ieri=date(2026, 8, 31))
     assert kpi["eccedenze_donate_kg"] == 160.9
     assert "- eccedenze donate: 160,9 kg" in descrivi_kpi(kpi)
-    assert eccedenze_donate(dati_puliti, "NEG01", date(2026, 8, 31))["settimana"] == kpi["eccedenze_donate_kg"]
+    assert eccedenze_donate(database, "NEG01", date(2026, 8, 31))["settimana"] == kpi["eccedenze_donate_kg"]
 
 
 # --- Confronto tra negozi: agosto 2026, valori già verificati a mano (domanda 14) ---
@@ -219,7 +224,7 @@ def test_confronto_senza_dati(database):
         confronta_negozi(database, "NEG01", date(2030, 1, 1), date(2030, 1, 31), ieri=date(2030, 1, 31))
 
 
-def test_testo_doppio_del_normale_non_ambiguo(dati_puliti, database):
+def test_testo_doppio_del_normale_non_ambiguo(database):
     # Il 10% è il DOPPIO del normale, non il valore normale
     esito = controlla_soglie(database, "NEG01", date(2025, 7, 7), date(2025, 7, 13), ieri=date(2025, 7, 13))
     testo = descrivi_soglie(esito)

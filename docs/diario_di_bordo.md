@@ -581,3 +581,16 @@
   (per eccedenze e riconoscimenti) sia il database.
   Test di riferimento passati senza toccare i riferimenti; adattate solo
   le chiamate in test_briefing.py (stessi valori attesi) e nel benchmark.
+- Parte 5, KPI del briefing su DuckDB: kpi_periodo, eccedenze_donate,
+  _totali_mensili e controlla_miglioramenti ricevono il database e
+  "ieri"; DuckDB seleziona le righe (negozio, periodo, fino a ieri),
+  somme per mese, rapporti, regole dei riconoscimenti (stesso mese
+  dell'anno prima, almeno il 10% meglio per 2 mesi) e arrotondamenti
+  restano in pandas. prepara_briefing ora riceve solo il database.
+  Test di riferimento passati senza toccare i riferimenti, compresi i
+  valori passati al grafico del briefing. Nei test che chiamano i
+  riconoscimenti con un mese qualsiasi, "ieri" è l'ultimo giorno di quel
+  mese (contiene tutti i mesi che la funzione legge).
+  Verificato che briefing, soglie e confronto non chiamano più
+  nuova_copia_dati: un test la fa fallire e chiama i tre endpoint; la
+  copia di tutti i dati resta solo per /analizza (pandas agent).

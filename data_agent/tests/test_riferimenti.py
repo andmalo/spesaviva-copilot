@@ -166,3 +166,15 @@ def test_il_confronto_trova_le_differenze():
     assert confronta({"a": 1}, {"b": 1})
     assert confronta([1, 2], [1, 2, 3])
     assert confronta({"v": True}, {"v": 1})
+
+
+def test_strumenti_fissi_senza_copia_dei_dati(client, grafici, monkeypatch):
+    """Briefing, soglie e confronto leggono le righe da DuckDB: la copia di tutti i dati
+    (nuova_copia_dati) resta solo per /analizza, cioè per il pandas agent."""
+    def copia_vietata(*args, **kwargs):
+        raise AssertionError("nuova_copia_dati chiamata da uno strumento fisso")
+
+    monkeypatch.setattr(app, "nuova_copia_dati", copia_vietata)
+    assert client.post("/briefing", json={"scenario": "caldo"}).status_code == 200
+    assert client.post("/soglie", json={"scenario": "caldo", "inizio": "2025-07-07", "fine": "2025-07-13"}).status_code == 200
+    assert client.post("/confronto", json={"scenario": "caldo", "inizio": "2025-07-01", "fine": "2025-07-16"}).status_code == 200

@@ -292,9 +292,10 @@ def soglie_superate(esito: dict) -> dict:
     }
 
 
-def kpi_periodo(df: pd.DataFrame, negozio: str, inizio: date, fine: date) -> dict:
-    """KPI del negozio nel periodo, tutti calcolati dal codice (rapporti dei totali)."""
-    righe = df[(df["negozio"] == negozio) & (df["data"].dt.date >= inizio) & (df["data"].dt.date <= fine)]
+def kpi_periodo(db: "Database", negozio: str, inizio: date, fine: date, ieri: date) -> dict:
+    """KPI del negozio nel periodo, tutti calcolati dal codice (rapporti dei totali).
+    Le righe (mai oltre ieri) le seleziona DuckDB; somme, rapporti e arrotondamenti restano in pandas."""
+    righe = db.righe(ieri, negozio, inizio, fine)
     if righe.empty:
         raise ValueError(f"Nessun dato per il negozio {negozio} {_periodo_it(inizio, fine)}.")
     vendite, obiettivo = float(righe["vendite_totali"].sum()), float(righe["obiettivo_vendite"].sum())
@@ -320,11 +321,12 @@ def ultima_settimana_completa(ieri: date) -> tuple[date, date]:
     return domenica - timedelta(days=6), domenica
 
 
-def eccedenze_donate(df: pd.DataFrame, negozio: str, ieri: date) -> dict:
-    """Chilogrammi di eccedenze donate ieri e nell'ultima settimana completa (solo kg, nessuna conversione)."""
-    righe = df[df["negozio"] == negozio]
-    giorni = righe["data"].dt.date
+def eccedenze_donate(db: "Database", negozio: str, ieri: date) -> dict:
+    """Chilogrammi di eccedenze donate ieri e nell'ultima settimana completa (solo kg, nessuna conversione).
+    Le righe del negozio dall'inizio di quella settimana a ieri le seleziona DuckDB; le somme restano in pandas."""
     dal, al = ultima_settimana_completa(ieri)
+    righe = db.righe(ieri, negozio, dal, ieri)
+    giorni = righe["data"].dt.date
     settimana = righe[(giorni >= dal) & (giorni <= al)]
     return {
         "ieri": round(float(righe.loc[giorni == ieri, "eccedenze_donate_kg"].sum()), 1),
@@ -468,14 +470,15 @@ def ultimo_mese_completo(ieri: date) -> pd.Period:
     return mese_di_ieri if ieri == mese_di_ieri.end_time.date() else mese_di_ieri - 1
 
 
-def _totali_mensili(df: pd.DataFrame, negozio: str) -> pd.DataFrame:
-    """Vendite e scarti per reparto, sommati per mese, per un negozio."""
-    righe = df[df["negozio"] == negozio]
+def _totali_mensili(db: "Database", negozio: str, ieri: date) -> pd.DataFrame:
+    """Vendite e scarti per reparto, sommati per mese, per un negozio (righe fino a ieri da DuckDB,
+    somme per mese in pandas)."""
+    righe = db.righe(ieri, negozio)
     colonne = [f"{tipo}_{r}" for r in REPARTI for tipo in ("vendite", "scarti")]
     return righe.groupby(righe["data"].dt.to_period("M"))[colonne].sum()
 
 
-def controlla_miglioramenti(df: pd.DataFrame, negozio: str, ultimo_mese: pd.Period) -> list[dict]:
+def controlla_miglioramenti(db: "Database", negozio: str, ultimo_mese: pd.Period, ieri: date) -> list[dict]:
     """Riconoscimenti per i reparti il cui tasso di scarto mensile è almeno il 10% sotto il
     riferimento nei 2 mesi consecutivi che terminano con ultimo_mese. Solo pandas, nessun LLM.
 
@@ -488,7 +491,7 @@ def controlla_miglioramenti(df: pd.DataFrame, negozio: str, ultimo_mese: pd.Peri
 
     mesi = [ultimo_mese - i for i in range(n_mesi - 1, -1, -1)]   # es. luglio, agosto 2026
     mesi_rif = [m - distanza for m in mesi]                        # es. luglio, agosto 2025
-    totali = _totali_mensili(df, negozio)
+    totali = _totali_mensili(db, negozio, ieri)
     if any(m not in totali.index for m in mesi + mesi_rif):
         return []  # dati insufficienti (serve un anno di storico): nessun riconoscimento
 
@@ -631,11 +634,11 @@ def _disegna_grafico(tassi: dict, ieri: date, negozio: str, percorso) -> None:
 # Funzione principale
 # ---------------------------------------------------------------------------
 
-def prepara_briefing(df: pd.DataFrame, db: "Database", negozio: str, oggi: date, percorso_grafico=None) -> dict:
+def prepara_briefing(db: "Database", negozio: str, oggi: date, percorso_grafico=None) -> dict:
     """Calcola KPI di ieri e anomalie per il negozio. Se indicato, salva il grafico in percorso_grafico.
 
-    La serie giorno per giorno e i controlli delle soglie vengono da DuckDB (db); df (la copia dei
-    dati fino a ieri) serve ancora a eccedenze e riconoscimenti, fino al loro passaggio a DuckDB.
+    Tutte le righe vengono da DuckDB (db), mai oltre ieri: serie giorno per giorno, eccedenze,
+    totali mensili dei riconoscimenti. Calcoli, regole e arrotondamenti restano in pandas.
 
     Solleva ValueError se non ci sono dati del negozio per ieri.
     """
@@ -660,7 +663,7 @@ def prepara_briefing(df: pd.DataFrame, db: "Database", negozio: str, oggi: date,
         "referenze_in_rottura": int(r["referenze_in_rottura"]),
         "consegne_in_ritardo": int(r["consegne_in_ritardo"]),
         "tasso_assenza_pct": round(float(r["ore_assenza"] / r["ore_pianificate"] * 100), 2),
-        "eccedenze_donate_kg": eccedenze_donate(df, negozio, ieri),
+        "eccedenze_donate_kg": eccedenze_donate(db, negozio, ieri),
     }
 
     # Controlli delle soglie: le stesse regole di controlla_soglie, sulle serie che arrivano fino a ieri.
@@ -673,7 +676,7 @@ def prepara_briefing(df: pd.DataFrame, db: "Database", negozio: str, oggi: date,
 
     controlli = _stato_controlli(serie, ieri, anomalie)
     # Riconoscimenti: sull'ultimo mese completo, separati dalle anomalie
-    riconoscimenti = controlla_miglioramenti(df, negozio, ultimo_mese_completo(ieri))
+    riconoscimenti = controlla_miglioramenti(db, negozio, ultimo_mese_completo(ieri), ieri)
     return {"kpi": kpi, "controlli": controlli, "anomalie": anomalie, "riconoscimenti": riconoscimenti}
 
 

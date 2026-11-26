@@ -170,7 +170,7 @@ def prepara_dimensione(grezzo: pd.DataFrame, fattore: int, cartella: Path) -> di
             "caricamento": lambda: pulisci_dati(pd.read_csv(percorso)),
             "validazione": valida,
             "copia": lambda: copia_per_richiesta(dati, IERI),
-            "briefing": lambda: prepara_briefing(copia, db, NEGOZIO, OGGI, grafico),
+            "briefing": lambda: prepara_briefing(db, NEGOZIO, OGGI, grafico),
             "soglie": lambda: controlla_soglie(db, NEGOZIO, *SETTIMANA, IERI),
             "confronto": lambda: confronta_negozi(db, NEGOZIO, *MESE, IERI),
             "analisi": lambda: tasso_scarto_mensile(copia),
