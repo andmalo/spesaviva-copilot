@@ -494,4 +494,22 @@
   Casi: i tre scenari e 6 scenari aggiunti solo nel test (tutti i 6
   negozi, lunedì con settimana di un giorno, inizio e fine mese, inizio
   dei dati, giorno senza dati), 11 periodi per le soglie e 7 per il
-  confronto, comprese risposte 404.
+  confronto, comprese risposte 404. Controllato che il test sia stabile:
+  tra due esecuzioni cambia solo l'URL del grafico (nome casuale), che il
+  test esclude; il requestId sta solo nei log.
+- Modulo del database (parte 2), data_agent/database.py:
+  - tabella `dati` in memoria creata all'avvio dal DataFrame pulito, più
+    la colonna `riga`; Database.righe() restituisce le righe con stesso
+    ordine, indice e tipi del DataFrame filtrato in pandas (verificato
+    con assert_frame_equal, NaN, NaT e booleani compresi);
+  - un'unica funzione esegue SQL, interroga(): aggiunge sempre il filtro
+    data <= ieri (vista `visibili`) e rifiuta le query che nominano la
+    tabella; solo parametri `?`; un cursore nuovo per chiamata;
+  - sicurezza: il codice scritto dal pandas agent gira nello stesso
+    processo e potrebbe modificare la tabella. Come per i bytes di
+    pandas, un'impronta (righe + somma degli hash, 3 ms con i dati di
+    oggi, 26 ms a 100 volte) si ricontrolla a ogni richiesta e, se non
+    torna, i dati si ricaricano dal CSV (decisione presa insieme);
+  - duckdb passa in requirements.txt (serve al servizio).
+  Gli strumenti fissi non usano ancora il database: nessuna risposta
+  cambia (test di riferimento invariati).

@@ -42,6 +42,7 @@ from pydantic import BaseModel
 
 from briefing import (REGOLE_BRIEFING, REGOLE_CONFRONTO, REGOLE_SOGLIE, confronta_negozi, controlla_soglie,
                       kpi_periodo, prepara_briefing, soglie_superate, testo_confronto, testo_kpi, testo_soglie)
+from database import Database
 from date_scenario import date_riferimento, date_scenario
 from grafici import disegna_grafico, estrai_blocco_grafico
 from pulizia import riepilogo_pulizia
@@ -127,13 +128,28 @@ def contiene_dati_riservati(testo: str) -> bool:
 
 
 def carica_dati_puliti() -> None:
-    """Legge, valida e pulisce il CSV; conserva i dati come bytes con l'impronta sha256
-    (all'avvio o se alterati). Se il CSV non è valido solleva DatasetNonValido."""
+    """Legge, valida e pulisce il CSV; conserva i dati come bytes con l'impronta sha256 (per il
+    pandas agent) e nella tabella DuckDB in memoria (per gli strumenti fissi), all'avvio o se alterati.
+    Se il CSV non è valido solleva DatasetNonValido."""
     df_pulito, report = carica_e_valida(PERCORSO_CSV)
     stato["dati"] = pickle.dumps(df_pulito)
     stato["impronta"] = hashlib.sha256(stato["dati"]).hexdigest()
     stato["riepilogo_pulizia"] = riepilogo_pulizia(report)
     logger.info("Dati caricati: %d righe dopo la pulizia", len(df_pulito))
+    vecchio = stato.get("database")
+    stato["database"] = Database(df_pulito)
+    if vecchio is not None:
+        vecchio.chiudi()
+
+
+def database_verificato() -> Database:
+    """Il database DuckDB, dopo il controllo dell'impronta della tabella (a ogni richiesta degli
+    strumenti fissi). Se non torna (tabella alterata, per esempio dal codice dell'agente) si ricarica dal CSV."""
+    database = stato.get("database")
+    if database is None or not database.integra():
+        logger.error("Tabella DuckDB alterata: dati ricaricati dal CSV")
+        carica_dati_puliti()
+    return stato["database"]
 
 
 def nuova_copia_dati(fino_a: date) -> pd.DataFrame:
@@ -205,6 +221,8 @@ async def ciclo_di_vita(app: FastAPI):
     finally:
         # Alla chiusura il task si ferma pulito, prima di liberare lo stato
         await ferma_pulizia(pulizia)
+        if "database" in stato:
+            stato["database"].chiudi()
         stato.clear()
 
 

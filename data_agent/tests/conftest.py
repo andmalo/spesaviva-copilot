@@ -34,3 +34,17 @@ def pulizia(dati_grezzi):
 @pytest.fixture(scope="session")
 def dati_puliti(pulizia) -> pd.DataFrame:
     return pulizia[0]
+
+
+def crea_database(df: pd.DataFrame):
+    """Tabella DuckDB costruita dal DataFrame di prova, come all'avvio del data agent."""
+    from database import Database
+    return Database(df)
+
+
+@pytest.fixture(scope="session")
+def database(dati_puliti):
+    """Database DuckDB con i dati puliti, creato una sola volta per tutti i test."""
+    db = crea_database(dati_puliti)
+    yield db
+    db.chiudi()

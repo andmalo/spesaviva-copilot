@@ -217,6 +217,18 @@ alla risposta.
 - `valida_spec()`: unità ammesse, valori finiti, max 12 barre.
 - `disegna_grafico()`: barre orizzontali, sempre lo stesso stile, un grafico alla volta (lock).
 
+### `database.py`
+Database DuckDB in memoria per gli strumenti fissi (briefing, soglie, confronto); il pandas agent
+resta su pandas. La tabella `dati` si crea all'avvio (`carica_dati_puliti()` in `app.py`) dal DataFrame
+già validato e pulito, più la colonna `riga` con la posizione originale delle righe.
+- `Database.righe()`: righe con `data <= ieri`, facoltativamente di un negozio e di un periodo; stesso
+  ordine, indice e tipi del DataFrame filtrato in pandas (così le somme fatte poi restano identiche).
+- `Database.interroga()`: l'unica funzione che esegue SQL. Aggiunge sempre il filtro `data <= ?` (vista
+  `visibili`), rifiuta le query che leggono la tabella `dati`, solo parametri `?`, un cursore nuovo per
+  ogni chiamata (gli endpoint girano in thread diversi).
+- `Database.integra()`: impronta della tabella (righe + somma degli hash); `database_verificato()` in
+  `app.py` la controlla a ogni richiesta e, se non torna, ricarica dal CSV.
+
 ### `pulizia_grafici.py`
 Pulizia dei PNG più vecchi di 24 ore in `charts/`: un giro all'avvio e poi uno ogni
 `PULIZIA_GRAFICI_MINUTI` (predefinito 60), con un task asyncio avviato e fermato nel
@@ -243,7 +255,7 @@ passa, ciò che la pulizia non può sistemare ferma il caricamento.
 
 ### `prompt_data_agent.txt`, `tests/`
 Prompt del pandas agent (calibrato con i test); test pytest (pulizia, validazione, log,
-date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici). Il notebook della fase di prototipazione
+date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici; `test_database.py`: tabella DuckDB uguale al DataFrame, filtro su ieri, parametri, thread, impronta). Il notebook della fase di prototipazione
 è in `notebooks/prototipo_data_agent.ipynb`, nella radice del repository.
 
 ### `benchmark/benchmark.py`

@@ -76,7 +76,7 @@ npm start       # ogni volta che vuoi usare il progetto
 ```
 
 - `npm run setup` crea il `.venv` se manca, installa `requirements-dev.txt`
-  (cioè `requirements.txt` più pytest e Jupyter, che servono per i test, e duckdb e psutil per il benchmark),
+  (cioè `requirements.txt` più pytest e Jupyter, che servono per i test, e psutil per il benchmark),
   esegue `npm install` in `backend` e `frontend`, avvia ChromaDB,
   indicizza il manuale e ferma ChromaDB. L'indicizzazione usa gli embedding
   OpenAI, quindi si fa **solo se la collezione del manuale non esiste
@@ -284,7 +284,7 @@ chiamata di embedding).
 Senza chiamate a OpenAI:
 
 ```powershell
-cd data_agent; ..\.venv\Scripts\python.exe -m pytest   # pulizia, validazione, date degli scenari, briefing, soglie, confronto, grafici, sicurezza, riferimenti degli strumenti fissi
+cd data_agent; ..\.venv\Scripts\python.exe -m pytest   # pulizia, validazione, date degli scenari, briefing, soglie, confronto, grafici, sicurezza, riferimenti degli strumenti fissi, database DuckDB
 cd backend;    npm test                                  # log, tetto di token, cache, scenari della demo e valutazioni (con un finto OpenAI)
 cd frontend;   npm run build; npm run lint
 ```
@@ -304,7 +304,7 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
   confronto diretto con DuckDB e SQLite sulle stesse query (con la memoria complessiva dei processi)
   e quando avrebbe senso cambiare motore (si rigenera con
   `.\.venv\Scripts\python.exe data_agent\benchmark\benchmark.py`, senza chiamate a OpenAI; servono
-  duckdb e psutil, già in `requirements-dev.txt`)
+  duckdb, in `requirements.txt`, e psutil, in `requirements-dev.txt`)
 - `test/domande_test.md` – le 20 domande di test e i risultati
 - `test/esperimento_modelli.md` – confronto tra gpt-4.1-mini e gpt-4.1
 - `backend/riepilogo_feedback.js` – riepilogo delle valutazioni con i pollici, per strumento
