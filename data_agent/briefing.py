@@ -145,9 +145,10 @@ def _settimane_da_controllare(ieri: date) -> list[tuple[date, date, str]]:
 GIORNI_STORICO = 21
 
 
-def _serie_giornaliera(df: pd.DataFrame, negozio: str, da: date, a: date) -> pd.DataFrame:
-    """Righe del negozio dal giorno 'da' al giorno 'a', indicizzate per data."""
-    righe = df[(df["negozio"] == negozio) & (df["data"].dt.date >= da) & (df["data"].dt.date <= a)].copy()
+def _serie_giornaliera(db: "Database", negozio: str, da: date, a: date, ieri: date) -> pd.DataFrame:
+    """Righe del negozio dal giorno 'da' al giorno 'a' (mai oltre ieri), indicizzate per data.
+    Le seleziona DuckDB; giorni consecutivi, episodi e settimane si calcolano poi in pandas su questa serie."""
+    righe = db.righe(ieri, negozio, da, a)
     righe["giorno"] = righe["data"].dt.date
     return righe.set_index("giorno").sort_index()
 
@@ -190,7 +191,8 @@ def _settimane_del_periodo(inizio: date, fine: date) -> list[tuple[date, date]]:
     return settimane
 
 
-def controlla_soglie(df: pd.DataFrame, negozio: str, inizio: date, fine: date, solo_in_corso: bool = False) -> dict:
+def controlla_soglie(db: "Database", negozio: str, inizio: date, fine: date, ieri: date,
+                     solo_in_corso: bool = False) -> dict:
     """Applica al periodo le stesse regole del briefing (soglie del manuale operativo):
     - scarti: tasso sopra soglia per 3 giorni consecutivi; da comunicare all'Area Manager
       se dura 7 giorni o se un giorno supera il doppio del valore normale;
@@ -199,9 +201,11 @@ def controlla_soglie(df: pd.DataFrame, negozio: str, inizio: date, fine: date, s
 
     Restituisce i risultati di ogni controllo (anche quando la soglia non è superata).
     Con solo_in_corso si considerano solo le serie che arrivano fino a 'fine' (modalità del briefing).
+    La serie giorno per giorno la seleziona DuckDB (fino a ieri); giorni consecutivi, episodi e
+    somme per settimana restano in pandas su quella serie, così i risultati sono identici a prima.
     """
     da = (fine if solo_in_corso else inizio) - timedelta(days=GIORNI_STORICO)
-    serie = _serie_giornaliera(df, negozio, da, fine)
+    serie = _serie_giornaliera(db, negozio, da, fine, ieri)
 
     scarti, doppio = {}, {}
     for reparto in REPARTI:
@@ -627,13 +631,16 @@ def _disegna_grafico(tassi: dict, ieri: date, negozio: str, percorso) -> None:
 # Funzione principale
 # ---------------------------------------------------------------------------
 
-def prepara_briefing(df: pd.DataFrame, negozio: str, oggi: date, percorso_grafico=None) -> dict:
+def prepara_briefing(df: pd.DataFrame, db: "Database", negozio: str, oggi: date, percorso_grafico=None) -> dict:
     """Calcola KPI di ieri e anomalie per il negozio. Se indicato, salva il grafico in percorso_grafico.
+
+    La serie giorno per giorno e i controlli delle soglie vengono da DuckDB (db); df (la copia dei
+    dati fino a ieri) serve ancora a eccedenze e riconoscimenti, fino al loro passaggio a DuckDB.
 
     Solleva ValueError se non ci sono dati del negozio per ieri.
     """
     ieri = oggi - timedelta(days=1)
-    serie = _serie_giornaliera(df, negozio, ieri - timedelta(days=GIORNI_STORICO), ieri)
+    serie = _serie_giornaliera(db, negozio, ieri - timedelta(days=GIORNI_STORICO), ieri, ieri)
     if ieri not in serie.index:
         raise ValueError(f"Nessun dato disponibile per il negozio {negozio} il {_data_it(ieri)}.")
 
@@ -659,7 +666,7 @@ def prepara_briefing(df: pd.DataFrame, negozio: str, oggi: date, percorso_grafic
     # Controlli delle soglie: le stesse regole di controlla_soglie, sulle serie che arrivano fino a ieri.
     # Settimane controllate: quella in corso e, se ieri era lunedì, anche la precedente completa.
     inizio_controlli = ieri - timedelta(days=7) if ieri.weekday() == 0 else ieri
-    anomalie = _anomalie_del_briefing(controlla_soglie(df, negozio, inizio_controlli, ieri, solo_in_corso=True), ieri)
+    anomalie = _anomalie_del_briefing(controlla_soglie(db, negozio, inizio_controlli, ieri, ieri, solo_in_corso=True), ieri)
 
     if percorso_grafico is not None:
         _disegna_grafico(tassi, ieri, negozio, percorso_grafico)

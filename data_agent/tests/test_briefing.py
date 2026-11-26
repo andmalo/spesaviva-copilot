@@ -12,9 +12,9 @@ def tipi(anomalie):
     return [a["tipo"] for a in anomalie]
 
 
-def test_1_settembre_2026_nessuna_anomalia(dati_puliti, tmp_path):
+def test_1_settembre_2026_nessuna_anomalia(dati_puliti, tmp_path, database):
     grafico = tmp_path / "briefing.png"
-    b = prepara_briefing(dati_puliti.copy(), "NEG01", date(2026, 9, 1), grafico)
+    b = prepara_briefing(dati_puliti.copy(), database, "NEG01", date(2026, 9, 1), grafico)
 
     assert b["kpi"]["data"] == "2026-08-31"
     assert b["kpi"]["giorno_settimana"] == "lunedì"
@@ -32,8 +32,8 @@ def test_1_settembre_2026_nessuna_anomalia(dati_puliti, tmp_path):
     assert grafico.exists()
 
 
-def test_17_luglio_2025_ondata_di_caldo(dati_puliti):
-    b = prepara_briefing(dati_puliti.copy(), "NEG01", date(2025, 7, 17))
+def test_17_luglio_2025_ondata_di_caldo(dati_puliti, database):
+    b = prepara_briefing(dati_puliti.copy(), database, "NEG01", date(2025, 7, 17))
 
     assert tipi(b["anomalie"]) == ["scarti_sopra_soglia"]
     anomalia = b["anomalie"][0]
@@ -42,8 +42,8 @@ def test_17_luglio_2025_ondata_di_caldo(dati_puliti):
     assert b["controlli"]["scarti"]["ortofrutta"]["giorni_sopra_soglia"] == 5
 
 
-def test_10_marzo_2026_ritardi_neg03(dati_puliti):
-    b = prepara_briefing(dati_puliti.copy(), "NEG03", date(2026, 3, 10))
+def test_10_marzo_2026_ritardi_neg03(dati_puliti, database):
+    b = prepara_briefing(dati_puliti.copy(), database, "NEG03", date(2026, 3, 10))
 
     # Ieri era lunedì: si controllano la settimana in corso e quella completa precedente
     assert tipi(b["anomalie"]) == ["consegne_in_ritardo", "consegne_in_ritardo"]
@@ -55,8 +55,8 @@ def test_10_marzo_2026_ritardi_neg03(dati_puliti):
     assert b["controlli"]["rotture"]["anomalia"] is False
 
 
-def test_ogni_anomalia_ha_i_campi_richiesti(dati_puliti):
-    b = prepara_briefing(dati_puliti.copy(), "NEG03", date(2026, 3, 10))
+def test_ogni_anomalia_ha_i_campi_richiesti(dati_puliti, database):
+    b = prepara_briefing(dati_puliti.copy(), database, "NEG03", date(2026, 3, 10))
     for a in b["anomalie"]:
         for campo in ("tipo", "valore", "soglia", "periodo", "testo", "domanda_procedura"):
             assert a[campo], f"campo {campo} vuoto"
@@ -66,8 +66,8 @@ def test_ogni_anomalia_ha_i_campi_richiesti(dati_puliti):
 # Riconoscimenti di squadra (miglioramenti duraturi del tasso di scarto)
 # ---------------------------------------------------------------------------
 
-def test_riconoscimento_neg01_panetteria_agosto_2026(dati_puliti):
-    b = prepara_briefing(dati_puliti.copy(), "NEG01", date(2026, 9, 1))
+def test_riconoscimento_neg01_panetteria_agosto_2026(dati_puliti, database):
+    b = prepara_briefing(dati_puliti.copy(), database, "NEG01", date(2026, 9, 1))
 
     assert len(b["riconoscimenti"]) == 1
     r = b["riconoscimenti"][0]
@@ -126,8 +126,8 @@ from briefing import controlla_soglie  # noqa: E402
 from briefing import testo_soglie as descrivi_soglie  # noqa: E402
 
 
-def test_soglie_agosto_2026_trova_la_settimana_con_3_ritardi(dati_puliti):
-    esito = controlla_soglie(dati_puliti, "NEG01", date(2026, 8, 1), date(2026, 8, 31))
+def test_soglie_agosto_2026_trova_la_settimana_con_3_ritardi(dati_puliti, database):
+    esito = controlla_soglie(database, "NEG01", date(2026, 8, 1), date(2026, 8, 31), ieri=date(2026, 8, 31))
     raggiunte = [(w["lunedi"], w["consegne_in_ritardo"]) for w in esito["settimane"] if w["consegne_in_ritardo"] >= 3]
     assert raggiunte == [(date(2026, 8, 10), 3)]
     # la settimana del 31 agosto (solo lunedì nei dati) è segnata come non completa
@@ -135,24 +135,24 @@ def test_soglie_agosto_2026_trova_la_settimana_con_3_ritardi(dati_puliti):
     assert "SOGLIA RAGGIUNTA" in descrivi_soglie(esito)
 
 
-def test_soglie_ondata_di_caldo_luglio_2025(dati_puliti):
-    esito = controlla_soglie(dati_puliti, "NEG01", date(2025, 7, 7), date(2025, 7, 20))
+def test_soglie_ondata_di_caldo_luglio_2025(dati_puliti, database):
+    esito = controlla_soglie(database, "NEG01", date(2025, 7, 7), date(2025, 7, 20), ieri=date(2025, 7, 20))
     lunghi = [(e["dal"], e["giorni"]) for e in esito["scarti"]["ortofrutta"] if e["giorni"] >= 3]
     assert (date(2025, 7, 12), 5) in lunghi
     assert esito["scarti_oltre_doppio"]["ortofrutta"]  # almeno un giorno oltre il 10%
 
 
-def test_soglie_fornitore_in_crisi_neg03(dati_puliti):
-    esito = controlla_soglie(dati_puliti, "NEG03", date(2026, 3, 1), date(2026, 3, 15))
+def test_soglie_fornitore_in_crisi_neg03(dati_puliti, database):
+    esito = controlla_soglie(database, "NEG03", date(2026, 3, 1), date(2026, 3, 15), ieri=date(2026, 3, 15))
     episodi = [(e["dal"], e["al"]) for e in esito["rotture"]]
     assert (date(2026, 3, 4), date(2026, 3, 5)) in episodi
     assert (date(2026, 3, 9), date(2026, 3, 11)) in episodi
     assert all(w["consegne_in_ritardo"] >= 3 for w in esito["settimane"])
 
 
-def test_briefing_usa_controlla_soglie_senza_cambiare_risultati(dati_puliti):
+def test_briefing_usa_controlla_soglie_senza_cambiare_risultati(dati_puliti, database):
     # Il briefing del 10 marzo 2026 (NEG03) resta quello verificato a mano
-    b = prepara_briefing(dati_puliti.copy(), "NEG03", date(2026, 3, 10))
+    b = prepara_briefing(dati_puliti.copy(), database, "NEG03", date(2026, 3, 10))
     assert [(a["tipo"], a["periodo"]) for a in b["anomalie"]] == [
         ("consegne_in_ritardo", "settimana in corso, 9 marzo 2026"),
         ("consegne_in_ritardo", "settimana precedente, dal 2 marzo 2026 all'8 marzo 2026"),
@@ -173,8 +173,8 @@ from briefing import testo_kpi as descrivi_kpi  # noqa: E402
     # 2-8 marzo 2026: 13,8 + 12,7 + 27,9 + 25,5 + 20,3 + 25,4 + 21,5
     ("NEG03", date(2026, 3, 10), 24.0, "2026-03-02", "2026-03-08", 147.1),
 ])
-def test_eccedenze_donate_nel_briefing(dati_puliti, negozio, oggi, ieri_kg, dal, al, settimana_kg):
-    e = prepara_briefing(dati_puliti.copy(), negozio, oggi)["kpi"]["eccedenze_donate_kg"]
+def test_eccedenze_donate_nel_briefing(dati_puliti, negozio, oggi, ieri_kg, dal, al, settimana_kg, database):
+    e = prepara_briefing(dati_puliti.copy(), database, negozio, oggi)["kpi"]["eccedenze_donate_kg"]
     assert e == {"ieri": ieri_kg, "settimana": settimana_kg, "settimana_dal": dal, "settimana_al": al,
                  "giorni_con_dati": 7}
 
@@ -219,9 +219,9 @@ def test_confronto_senza_dati(database):
         confronta_negozi(database, "NEG01", date(2030, 1, 1), date(2030, 1, 31), ieri=date(2030, 1, 31))
 
 
-def test_testo_doppio_del_normale_non_ambiguo(dati_puliti):
+def test_testo_doppio_del_normale_non_ambiguo(dati_puliti, database):
     # Il 10% è il DOPPIO del normale, non il valore normale
-    esito = controlla_soglie(dati_puliti, "NEG01", date(2025, 7, 7), date(2025, 7, 13))
+    esito = controlla_soglie(database, "NEG01", date(2025, 7, 7), date(2025, 7, 13), ieri=date(2025, 7, 13))
     testo = descrivi_soglie(esito)
     assert "oltre il 10,0% (che è il doppio del valore normale)" in testo
     assert "doppio del valore normale (10,0%)" not in testo

@@ -505,7 +505,7 @@ def briefing(request: Request, richiesta: RichiestaBriefing | None = None):
     oggi, ieri = date_scenario(scenario)
 
     try:
-        risultato = prepara_briefing(nuova_copia_dati(ieri), scenario["negozio"], oggi, percorso_grafico)
+        risultato = prepara_briefing(nuova_copia_dati(ieri), database(), scenario["negozio"], oggi, percorso_grafico)
     except ValueError as errore:
         # Messaggio scritto da noi in italiano (es. nessun dato per ieri): si può mostrare
         raise HTTPException(status_code=404, detail=str(errore))
@@ -549,7 +549,7 @@ def soglie(periodo: Periodo):
     inizio, fine, nota = leggi_periodo(periodo, ieri)
     try:
         dati = nuova_copia_dati(ieri)
-        esito = controlla_soglie(dati, scenario["negozio"], inizio, fine)
+        esito = controlla_soglie(database(), scenario["negozio"], inizio, fine, ieri)
         kpi = kpi_periodo(dati, scenario["negozio"], inizio, fine)
     except ValueError as errore:
         raise HTTPException(status_code=404, detail=str(errore))

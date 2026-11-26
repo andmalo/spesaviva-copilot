@@ -205,7 +205,7 @@ Tutti i calcoli deterministici, solo pandas: soglie del manuale, briefing,
 riconoscimenti, eccedenze, confronto tra negozi e le regole mostrate all'utente.
 - `SOGLIE`: le soglie copiate dal manuale operativo.
 - `prepara_briefing()`: KPI di ieri, anomalie, stato dei controlli, riconoscimenti, grafico.
-- `controlla_soglie()`, `testo_soglie()`, `soglie_superate()`: controlli su un periodo qualsiasi.
+- `controlla_soglie()`, `testo_soglie()`, `soglie_superate()`: controlli su un periodo qualsiasi. La serie giorno per giorno (`_serie_giornaliera()`, usata anche dal briefing) la seleziona DuckDB fino a ieri; giorni consecutivi, episodi e settimane restano in pandas.
 - `controlla_miglioramenti()`: riconoscimenti (−10% rispetto allo stesso mese dell'anno prima, 2 mesi di fila).
 - `confronta_negozi()`, `testo_confronto()`: tassi di scarto confrontati tra negozi (solo rapporti). Le righe del periodo le seleziona DuckDB (`Database.righe()`, fino a ieri); somme, rapporti e arrotondamenti restano in pandas.
 - `kpi_periodo()`, `eccedenze_donate()`, `REGOLE_BRIEFING` / `REGOLE_SOGLIE` / `REGOLE_CONFRONTO`.

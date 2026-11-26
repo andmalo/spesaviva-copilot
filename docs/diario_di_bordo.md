@@ -569,3 +569,15 @@
   e la risposta non va in cache. Il percorso c'era già; aggiunto un
   caso in test_cache.js con il messaggio esatto, che controlla anche il
   testo ricevuto dal modello e la riga di errore nel log.
+- Parte 4, controlla_soglie su DuckDB: riceve il database e "ieri"; la
+  serie giorno per giorno del negozio (_serie_giornaliera, usata anche
+  dal briefing) la seleziona DuckDB. Restano in pandas, sulla serie già
+  selezionata (al massimo il periodo più 21 giorni): giorni consecutivi
+  ed episodi sopra soglia, somme per settimana di consegne e ore. Il
+  prompt chiedeva le aggregazioni in SQL: le somme per settimana non lo
+  sono, per la regola delle risposte identiche (decisione della parte
+  0). Passaggio intermedio: finché i KPI del briefing non passano a
+  DuckDB (parte 5), prepara_briefing riceve sia la copia dei dati
+  (per eccedenze e riconoscimenti) sia il database.
+  Test di riferimento passati senza toccare i riferimenti; adattate solo
+  le chiamate in test_briefing.py (stessi valori attesi) e nel benchmark.
