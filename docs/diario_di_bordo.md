@@ -513,3 +513,11 @@
   - duckdb passa in requirements.txt (serve al servizio).
   Gli strumenti fissi non usano ancora il database: nessuna risposta
   cambia (test di riferimento invariati).
+- Verifica prima della parte 3 (duckdb portato a 2.0.1, tutti i test
+  superati): costo di database_verificato() con l'alimentatore
+  collegato, mediana di 15 ripetizioni. Impronta 1,4 ms a 1×, 5,0 ms a
+  10×, 11,3 ms a 50×, 12,5 ms a 100×. Per confronto, le selezioni che
+  faranno gli strumenti fissi su DuckDB costano 4-12 ms, la copia dei
+  dati in pandas di oggi 2,4 ms a 1× e 174 ms a 100×. A 100× l'impronta
+  pesa quanto la selezione stessa: da decidere se tenerla a ogni
+  richiesta o spostarla.
