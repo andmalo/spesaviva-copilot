@@ -553,3 +553,11 @@
   Test: codice "dell'agente" simulato con exec, che arriva al modulo
   del servizio e modifica la tabella durante /analizza: scoperto anche
   quando l'analisi finisce con un errore, tabella di nuovo integra.
+- Parte 3, confronta_negozi su DuckDB: la funzione riceve il database e
+  "ieri" (obbligatorio) invece della copia dei dati; le righe del
+  periodo le seleziona DuckDB nell'ordine originale, somme e rapporti
+  dei totali restano in pandas (decisione della parte 0). Il prompt
+  chiedeva i calcoli in SQL: non lo sono, per non cambiare le risposte.
+  Test di riferimento passati senza toccare i riferimenti; adattati
+  solo i due test di test_briefing.py che chiamano la funzione (stessi
+  valori attesi) e la chiamata nel benchmark.

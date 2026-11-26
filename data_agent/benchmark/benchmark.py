@@ -52,6 +52,7 @@ from pulizia import REPARTI_SCARTI, REPARTI_VENDITE, pulisci_dati  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import query_motori as qm  # noqa: E402
+from database import Database  # noqa: E402
 from query_motori import copia_per_richiesta  # noqa: E402
 
 PERCORSO_CSV = CARTELLA_PROGETTO / "data" / "dati_negozi.csv"
@@ -151,6 +152,7 @@ def prepara_dimensione(grezzo: pd.DataFrame, fattore: int, cartella: Path) -> di
     grezzo_letto = pd.read_csv(percorso)
     dati = pickle.dumps(df)
     copia = copia_per_richiesta(dati, IERI)
+    db = Database(df)  # strumenti fissi su DuckDB (come nel data agent)
     negozi_ammessi = {f"NEG{n:02d}" for n in range(1, NEGOZI_PER_COPIA * fattore + 1)}
     grafico = cartella / f"briefing_{fattore}x.png"
 
@@ -170,7 +172,7 @@ def prepara_dimensione(grezzo: pd.DataFrame, fattore: int, cartella: Path) -> di
             "copia": lambda: copia_per_richiesta(dati, IERI),
             "briefing": lambda: prepara_briefing(copia, NEGOZIO, OGGI, grafico),
             "soglie": lambda: controlla_soglie(copia, NEGOZIO, *SETTIMANA),
-            "confronto": lambda: confronta_negozi(copia, NEGOZIO, *MESE),
+            "confronto": lambda: confronta_negozi(db, NEGOZIO, *MESE, IERI),
             "analisi": lambda: tasso_scarto_mensile(copia),
         },
     }

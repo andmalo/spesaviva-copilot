@@ -207,7 +207,7 @@ riconoscimenti, eccedenze, confronto tra negozi e le regole mostrate all'utente.
 - `prepara_briefing()`: KPI di ieri, anomalie, stato dei controlli, riconoscimenti, grafico.
 - `controlla_soglie()`, `testo_soglie()`, `soglie_superate()`: controlli su un periodo qualsiasi.
 - `controlla_miglioramenti()`: riconoscimenti (−10% rispetto allo stesso mese dell'anno prima, 2 mesi di fila).
-- `confronta_negozi()`, `testo_confronto()`: tassi di scarto confrontati tra negozi (solo rapporti).
+- `confronta_negozi()`, `testo_confronto()`: tassi di scarto confrontati tra negozi (solo rapporti). Le righe del periodo le seleziona DuckDB (`Database.righe()`, fino a ieri); somme, rapporti e arrotondamenti restano in pandas.
 - `kpi_periodo()`, `eccedenze_donate()`, `REGOLE_BRIEFING` / `REGOLE_SOGLIE` / `REGOLE_CONFRONTO`.
 
 ### `grafici.py`

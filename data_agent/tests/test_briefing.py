@@ -200,8 +200,8 @@ from briefing import confronta_negozi  # noqa: E402
 from briefing import testo_confronto as descrivi_confronto  # noqa: E402
 
 
-def test_confronto_agosto_2026(dati_puliti):
-    c = confronta_negozi(dati_puliti, "NEG01", date(2026, 8, 1), date(2026, 8, 31))
+def test_confronto_agosto_2026(database):
+    c = confronta_negozi(database, "NEG01", date(2026, 8, 1), date(2026, 8, 31), ieri=date(2026, 8, 31))
     mio = next(n for n in c["negozi"] if n["negozio"] == "NEG01")
     assert mio["tassi"] == {"ortofrutta": 5.68, "panetteria": 4.9, "freschi": 2.45}
     assert mio["totale"] == 3.55
@@ -214,9 +214,9 @@ def test_confronto_agosto_2026(dati_puliti):
     assert "NEG01: complessivo 3,55%" in testo and "altri 5 negozi insieme: complessivo 3,71%" in testo
 
 
-def test_confronto_senza_dati(dati_puliti):
+def test_confronto_senza_dati(database):
     with pytest.raises(ValueError):
-        confronta_negozi(dati_puliti, "NEG01", date(2030, 1, 1), date(2030, 1, 31))
+        confronta_negozi(database, "NEG01", date(2030, 1, 1), date(2030, 1, 31), ieri=date(2030, 1, 31))
 
 
 def test_testo_doppio_del_normale_non_ambiguo(dati_puliti):

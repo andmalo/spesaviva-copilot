@@ -6,6 +6,7 @@ SOLO quando la condizione prevista dal manuale è vera.
 """
 
 from datetime import date, timedelta
+from typing import TYPE_CHECKING
 
 # Backend "Agg": matplotlib disegna solo su file, senza aprire finestre
 import matplotlib
@@ -16,6 +17,9 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from grafici import ARANCIONE, BLOCCO_GRAFICI, GRIGIO_SOGLIA, VERDE
+
+if TYPE_CHECKING:
+    from database import Database
 
 # ---------------------------------------------------------------------------
 # Soglie copiate dal manuale operativo (data/documenti/manuale_operativo.md)
@@ -695,14 +699,17 @@ REGOLE_BRIEFING = "\n".join([
 # Confronto tra negozi: tassi di scarto (rapporti, mai valori assoluti)
 # ---------------------------------------------------------------------------
 
-def confronta_negozi(df: pd.DataFrame, negozio: str, inizio: date, fine: date) -> dict:
+def confronta_negozi(db: "Database", negozio: str, inizio: date, fine: date, ieri: date) -> dict:
     """Confronta i tassi di scarto del negozio con quelli degli altri negozi nel periodo.
 
     I negozi hanno dimensioni diverse: si confrontano solo rapporti (scarti / vendite dello
     stesso reparto), mai euro o kg assoluti. "Altri negozi" = rapporto dei totali di tutti
     gli altri, non la media dei loro tassi. Solleva ValueError se mancano dati.
+
+    Le righe del periodo (mai oltre ieri dello scenario) le seleziona DuckDB, nell'ordine originale;
+    somme, rapporti e arrotondamenti restano in pandas, così i risultati sono identici a prima.
     """
-    righe = df[(df["data"].dt.date >= inizio) & (df["data"].dt.date <= fine)]
+    righe = db.righe(ieri, dal=inizio, al=fine)
     if righe[righe["negozio"] == negozio].empty:
         raise ValueError(f"Nessun dato per il negozio {negozio} {_periodo_it(inizio, fine)}.")
     altri = righe[righe["negozio"] != negozio]

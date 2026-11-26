@@ -570,7 +570,8 @@ def confronto(periodo: Periodo):
     ieri = date_scenario(scenario)[1]
     inizio, fine, nota = leggi_periodo(periodo, ieri)
     try:
-        esito = confronta_negozi(nuova_copia_dati(ieri), scenario["negozio"], inizio, fine)
+        # Righe selezionate da DuckDB (fino a ieri), niente copia di tutti i dati
+        esito = confronta_negozi(database(), scenario["negozio"], inizio, fine, ieri)
     except ValueError as errore:
         raise HTTPException(status_code=404, detail=str(errore))
     except Exception as errore:
