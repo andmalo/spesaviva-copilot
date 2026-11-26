@@ -1,0 +1,997 @@
+{
+ "caldo": {
+  "corpo": {
+   "anomalie": [
+    {
+     "area_manager": false,
+     "domanda_procedura": "Cosa fare se lo scarto di ortofrutta supera la soglia per 3 giorni consecutivi",
+     "periodo": "dal 12 luglio 2025 al 16 luglio 2025",
+     "reparto": "ortofrutta",
+     "soglia": "7,0% per 3 giorni consecutivi",
+     "testo": "Scarto di ortofrutta sopra la soglia del 7,0% per 5 giorni consecutivi (ieri 7,89%).",
+     "tipo": "scarti_sopra_soglia",
+     "valore": "7,89% ieri, sopra soglia da 5 giorni consecutivi"
+    }
+   ],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "dal 14 luglio 2025 al 16 luglio 2025",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 5.18
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "dal 14 luglio 2025 al 16 luglio 2025",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 0
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 37
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 2.44
+     },
+     "ortofrutta": {
+      "anomalia": true,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 5,
+      "soglia": 7.0,
+      "valore": 7.89
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 8.0,
+      "valore": 6.76
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 0,
+    "data": "2025-07-16",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 20.6,
+     "settimana": 134.4,
+     "settimana_al": "2025-07-13",
+     "settimana_dal": "2025-07-07"
+    },
+    "giorno_settimana": "mercoledì",
+    "negozio": "NEG01",
+    "obiettivo": 25500.0,
+    "referenze_in_rottura": 37,
+    "scontrini": 945,
+    "scontrino_medio": 24.35,
+    "scostamento_pct": -9.77,
+    "tasso_assenza_pct": 7.7,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 2.44
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 7.89
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 6.76
+     }
+    },
+    "vendite": 23009.68
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2025-07-16",
+   "negozio": "NEG01",
+   "tassi": {
+    "freschi": 2.44,
+    "ortofrutta": 7.89,
+    "panetteria": 6.76
+   }
+  },
+  "stato": 200
+ },
+ "fornitore": {
+  "corpo": {
+   "anomalie": [
+    {
+     "area_manager": false,
+     "domanda_procedura": "Cosa fare se ci sono 3 o più consegne in ritardo nella stessa settimana",
+     "periodo": "settimana in corso, 9 marzo 2026",
+     "reparto": null,
+     "soglia": "3 o più nella stessa settimana",
+     "testo": "3 consegne in ritardo nella settimana in corso (9 marzo 2026).",
+     "tipo": "consegne_in_ritardo",
+     "valore": "3 consegne in ritardo"
+    },
+    {
+     "area_manager": false,
+     "domanda_procedura": "Cosa fare se ci sono 3 o più consegne in ritardo nella stessa settimana",
+     "periodo": "settimana precedente, dal 2 marzo 2026 all'8 marzo 2026",
+     "reparto": null,
+     "soglia": "3 o più nella stessa settimana",
+     "testo": "7 consegne in ritardo nella settimana precedente (dal 2 marzo 2026 all'8 marzo 2026).",
+     "tipo": "consegne_in_ritardo",
+     "valore": "7 consegne in ritardo"
+    }
+   ],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "9 marzo 2026",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 5.92
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 2 marzo 2026 all'8 marzo 2026",
+      "settimana": "settimana precedente",
+      "soglia": 10.0,
+      "valore": 3.69
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": true,
+      "periodo": "9 marzo 2026",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 3
+     },
+     {
+      "anomalia": true,
+      "periodo": "dal 2 marzo 2026 all'8 marzo 2026",
+      "settimana": "settimana precedente",
+      "soglia": 3,
+      "valore": 7
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 1,
+     "limite": 60,
+     "valore": 91
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 2.44
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 7.0,
+      "valore": 4.64
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 8.0,
+      "valore": 6.64
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 3,
+    "data": "2026-03-09",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 24.0,
+     "settimana": 147.1,
+     "settimana_al": "2026-03-08",
+     "settimana_dal": "2026-03-02"
+    },
+    "giorno_settimana": "lunedì",
+    "negozio": "NEG03",
+    "obiettivo": 26250.0,
+    "referenze_in_rottura": 91,
+    "scontrini": 916,
+    "scontrino_medio": 27.86,
+    "scostamento_pct": -2.79,
+    "tasso_assenza_pct": 5.92,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 2.44
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 4.64
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 6.64
+     }
+    },
+    "vendite": 25518.76
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2026-03-09",
+   "negozio": "NEG03",
+   "tassi": {
+    "freschi": 2.44,
+    "ortofrutta": 4.64,
+    "panetteria": 6.64
+   }
+  },
+  "stato": 200
+ },
+ "t_fine_mese_neg04": {
+  "corpo": {
+   "anomalie": [],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "dal 26 gennaio 2026 al 31 gennaio 2026",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 5.52
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "dal 26 gennaio 2026 al 31 gennaio 2026",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 0
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 36
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 1.75
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 7.0,
+      "valore": 5.38
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 8.0,
+      "valore": 7.24
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 0,
+    "data": "2026-01-31",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 22.3,
+     "settimana": 133.3,
+     "settimana_al": "2026-01-25",
+     "settimana_dal": "2026-01-19"
+    },
+    "giorno_settimana": "sabato",
+    "negozio": "NEG04",
+    "obiettivo": 25000.0,
+    "referenze_in_rottura": 36,
+    "scontrini": 947,
+    "scontrino_medio": 26.14,
+    "scostamento_pct": -0.98,
+    "tasso_assenza_pct": 5.16,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 1.75
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 5.38
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 7.24
+     }
+    },
+    "vendite": 24754.4
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2026-01-31",
+   "negozio": "NEG04",
+   "tassi": {
+    "freschi": 1.75,
+    "ortofrutta": 5.38,
+    "panetteria": 7.24
+   }
+  },
+  "stato": 200
+ },
+ "t_inizio_dati": {
+  "corpo": {
+   "anomalie": [],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "2 settembre 2024",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 5.57
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 26 agosto 2024 al 1 settembre 2024",
+      "settimana": "settimana precedente",
+      "soglia": 10.0,
+      "valore": 4.6
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "2 settembre 2024",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 0
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 26 agosto 2024 al 1 settembre 2024",
+      "settimana": "settimana precedente",
+      "soglia": 3,
+      "valore": 0
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 56
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 2.67
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 7.0,
+      "valore": 3.96
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 1,
+      "soglia": 8.0,
+      "valore": 8.09
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 0,
+    "data": "2024-09-02",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 1,
+     "ieri": 24.8,
+     "settimana": 21.7,
+     "settimana_al": "2024-09-01",
+     "settimana_dal": "2024-08-26"
+    },
+    "giorno_settimana": "lunedì",
+    "negozio": "NEG01",
+    "obiettivo": 22310.0,
+    "referenze_in_rottura": 56,
+    "scontrini": 816,
+    "scontrino_medio": 24.68,
+    "scostamento_pct": -9.74,
+    "tasso_assenza_pct": 5.57,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 2.67
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 3.96
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 8.09
+     }
+    },
+    "vendite": 20137.25
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2024-09-02",
+   "negozio": "NEG01",
+   "tassi": {
+    "freschi": 2.67,
+    "ortofrutta": 3.96,
+    "panetteria": 8.09
+   }
+  },
+  "stato": 200
+ },
+ "t_inizio_mese_domenica": {
+  "corpo": {
+   "anomalie": [
+    {
+     "area_manager": false,
+     "domanda_procedura": "Cosa fare se lo scarto di panetteria supera la soglia per 3 giorni consecutivi",
+     "periodo": "dal 8 febbraio 2026 al 1 marzo 2026",
+     "reparto": "panetteria",
+     "soglia": "8,0% per 3 giorni consecutivi",
+     "testo": "Scarto di panetteria sopra la soglia del 8,0% per 22 giorni consecutivi (ieri 12,82%).",
+     "tipo": "scarti_sopra_soglia",
+     "valore": "12,82% ieri, sopra soglia da 22 giorni consecutivi"
+    },
+    {
+     "area_manager": true,
+     "domanda_procedura": "Quando segnalare all'Area Manager uno scarto di panetteria oltre il doppio del valore normale o sopra soglia per 7 giorni consecutivi",
+     "periodo": "dal 8 febbraio 2026 al 1 marzo 2026",
+     "reparto": "panetteria",
+     "soglia": "doppio del normale 12,0% in un giorno, oppure soglia superata per 7 giorni consecutivi",
+     "testo": "Scarto di panetteria da comunicare all'Area Manager: ieri 12,82%, oltre il 12,0% (che è il doppio del valore normale); sopra soglia da 22 giorni consecutivi.",
+     "tipo": "scarti_area_manager",
+     "valore": "ieri 12,82%, oltre il 12,0% (che è il doppio del valore normale); sopra soglia da 22 giorni consecutivi"
+    }
+   ],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "dal 23 febbraio 2026 al 1 marzo 2026",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 4.26
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "dal 23 febbraio 2026 al 1 marzo 2026",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 0
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 24
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 2.48
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 7.0,
+      "valore": 5.94
+     },
+     "panetteria": {
+      "anomalia": true,
+      "area_manager": true,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 22,
+      "soglia": 8.0,
+      "valore": 12.82
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 0,
+    "data": "2026-03-01",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 22.2,
+     "settimana": 175.3,
+     "settimana_al": "2026-03-01",
+     "settimana_dal": "2026-02-23"
+    },
+    "giorno_settimana": "domenica",
+    "negozio": "NEG05",
+    "obiettivo": 32160.0,
+    "referenze_in_rottura": 24,
+    "scontrini": 1223,
+    "scontrino_medio": 24.77,
+    "scostamento_pct": -5.82,
+    "tasso_assenza_pct": 6.15,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 2.48
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 5.94
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 12.82
+     }
+    },
+    "vendite": 30287.62
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2026-03-01",
+   "negozio": "NEG05",
+   "tassi": {
+    "freschi": 2.48,
+    "ortofrutta": 5.94,
+    "panetteria": 12.82
+   }
+  },
+  "stato": 200
+ },
+ "t_lunedi_inizio_mese_neg06": {
+  "corpo": {
+   "anomalie": [],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "1 settembre 2025",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 5.85
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 25 agosto 2025 al 31 agosto 2025",
+      "settimana": "settimana precedente",
+      "soglia": 10.0,
+      "valore": 5.6
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "1 settembre 2025",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 0
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 25 agosto 2025 al 31 agosto 2025",
+      "settimana": "settimana precedente",
+      "soglia": 3,
+      "valore": 1
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 56
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 1.87
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 1,
+      "soglia": 7.0,
+      "valore": 7.63
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 8.0,
+      "valore": 5.51
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 0,
+    "data": "2025-09-01",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 17.1,
+     "settimana": 110.7,
+     "settimana_al": "2025-08-31",
+     "settimana_dal": "2025-08-25"
+    },
+    "giorno_settimana": "lunedì",
+    "negozio": "NEG06",
+    "obiettivo": 21000.0,
+    "referenze_in_rottura": 56,
+    "scontrini": 798,
+    "scontrino_medio": 25.07,
+    "scostamento_pct": -4.74,
+    "tasso_assenza_pct": 5.85,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 1.87
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 7.63
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 5.51
+     }
+    },
+    "vendite": 20004.35
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2025-09-01",
+   "negozio": "NEG06",
+   "tassi": {
+    "freschi": 1.87,
+    "ortofrutta": 7.63,
+    "panetteria": 5.51
+   }
+  },
+  "stato": 200
+ },
+ "t_lunedi_neg02": {
+  "corpo": {
+   "anomalie": [],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "15 dicembre 2025",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 3.4
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 8 dicembre 2025 al 14 dicembre 2025",
+      "settimana": "settimana precedente",
+      "soglia": 10.0,
+      "valore": 4.4
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "15 dicembre 2025",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 1
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 8 dicembre 2025 al 14 dicembre 2025",
+      "settimana": "settimana precedente",
+      "soglia": 3,
+      "valore": 0
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 47
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 2.52
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 7.0,
+      "valore": 3.92
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 8.0,
+      "valore": 6.25
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 1,
+    "data": "2025-12-15",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 30.9,
+     "settimana": 131.2,
+     "settimana_al": "2025-12-14",
+     "settimana_dal": "2025-12-08"
+    },
+    "giorno_settimana": "lunedì",
+    "negozio": "NEG02",
+    "obiettivo": 22720.0,
+    "referenze_in_rottura": 47,
+    "scontrini": 946,
+    "scontrino_medio": 25.58,
+    "scostamento_pct": 6.49,
+    "tasso_assenza_pct": 3.4,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 2.52
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 3.92
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 6.25
+     }
+    },
+    "vendite": 24194.15
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": []
+  },
+  "grafico_valori": {
+   "ieri": "2025-12-15",
+   "negozio": "NEG02",
+   "tassi": {
+    "freschi": 2.52,
+    "ortofrutta": 3.92,
+    "panetteria": 6.25
+   }
+  },
+  "stato": 200
+ },
+ "t_prima_dei_dati": {
+  "corpo": {
+   "detail": "Nessun dato disponibile per il negozio NEG02 il 31 agosto 2024."
+  },
+  "grafico_valori": null,
+  "stato": 404
+ },
+ "tranquilla": {
+  "corpo": {
+   "anomalie": [],
+   "controlli": {
+    "assenze": [
+     {
+      "anomalia": false,
+      "periodo": "31 agosto 2026",
+      "settimana": "settimana in corso",
+      "soglia": 10.0,
+      "valore": 6.23
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 24 agosto 2026 al 30 agosto 2026",
+      "settimana": "settimana precedente",
+      "soglia": 10.0,
+      "valore": 3.76
+     }
+    ],
+    "consegne": [
+     {
+      "anomalia": false,
+      "periodo": "31 agosto 2026",
+      "settimana": "settimana in corso",
+      "soglia": 3,
+      "valore": 0
+     },
+     {
+      "anomalia": false,
+      "periodo": "dal 24 agosto 2026 al 30 agosto 2026",
+      "settimana": "settimana precedente",
+      "soglia": 3,
+      "valore": 0
+     }
+    ],
+    "rotture": {
+     "anomalia": false,
+     "giorni_per_anomalia": 2,
+     "giorni_sopra_limite": 0,
+     "limite": 60,
+     "valore": 54
+    },
+    "scarti": {
+     "freschi": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 3.5,
+      "valore": 2.17
+     },
+     "ortofrutta": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 2,
+      "soglia": 7.0,
+      "valore": 7.02
+     },
+     "panetteria": {
+      "anomalia": false,
+      "area_manager": false,
+      "giorni_per_anomalia": 3,
+      "giorni_sopra_soglia": 0,
+      "soglia": 8.0,
+      "valore": 4.53
+     }
+    }
+   },
+   "kpi": {
+    "consegne_in_ritardo": 0,
+    "data": "2026-08-31",
+    "eccedenze_donate_kg": {
+     "giorni_con_dati": 7,
+     "ieri": 31.0,
+     "settimana": 160.9,
+     "settimana_al": "2026-08-30",
+     "settimana_dal": "2026-08-24"
+    },
+    "giorno_settimana": "lunedì",
+    "negozio": "NEG01",
+    "obiettivo": 24150.0,
+    "referenze_in_rottura": 54,
+    "scontrini": 1034,
+    "scontrino_medio": 24.36,
+    "scostamento_pct": 4.31,
+    "tasso_assenza_pct": 6.23,
+    "tasso_scarto": {
+     "freschi": {
+      "soglia": 3.5,
+      "valore": 2.17
+     },
+     "ortofrutta": {
+      "soglia": 7.0,
+      "valore": 7.02
+     },
+     "panetteria": {
+      "soglia": 8.0,
+      "valore": 4.53
+     }
+    },
+    "vendite": 25191.63
+   },
+   "pulizia": "Pulizia dati: corrette 129 date, uniformati 132 nomi di negozio, rimossi 43 duplicati, corrette 5 vendite negative (scartate 0), corrette 5 vendite moltiplicate per 10 (scartate 0), scartate 5 ore di assenza impossibili, stimati 43 numeri di scontrini, stimati gli scarti in 127 righe.",
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati di ieri e delle settimane precedenti.\nKPI di ieri: scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; tasso di assenza = ore di assenza / ore pianificate × 100.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nLe anomalie si segnalano solo se la serie arriva fino a ieri; le settimane controllate sono quella in corso e, se ieri era lunedì, anche quella precedente.\nEccedenze donate: kg di ieri e somma dei kg dell'ultima settimana completa (da lunedì a domenica).\nRiconoscimenti: tasso di scarto mensile di un reparto almeno il 10% sotto lo stesso mese dell'anno prima, per 2 mesi completi consecutivi.",
+   "riconoscimenti": [
+    {
+     "euro_risparmiati": 1096.93,
+     "mesi": [
+      "luglio 2026",
+      "agosto 2026"
+     ],
+     "periodo_riferimento": "luglio 2025 e agosto 2025",
+     "reparto": "panetteria",
+     "riferimenti": [
+      5.92,
+      6.18
+     ],
+     "riferimento": 6.05,
+     "tassi": [
+      4.77,
+      4.9
+     ],
+     "testo": "Scarto di panetteria al 4,77% a luglio 2026 e al 4,90% ad agosto 2026, contro il 6,05% degli stessi mesi dell'anno prima (luglio 2025 e agosto 2025, -20,1%): circa 1097 € di scarti in meno.",
+     "variazione_pct": -20.1,
+     "variazioni_pct": [
+      -19.3,
+      -20.7
+     ]
+    }
+   ]
+  },
+  "grafico_valori": {
+   "ieri": "2026-08-31",
+   "negozio": "NEG01",
+   "tassi": {
+    "freschi": 2.17,
+    "ortofrutta": 7.02,
+    "panetteria": 4.53
+   }
+  },
+  "stato": 200
+ }
+}

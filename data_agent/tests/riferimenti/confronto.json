@@ -1,0 +1,584 @@
+{
+ "caldo 2025-07-01 2025-07-16": {
+  "corpo": {
+   "esito": {
+    "altri_negozi": {
+     "numero": 5,
+     "tassi": {
+      "freschi": 2.26,
+      "ortofrutta": 7.35,
+      "panetteria": 7.64
+     },
+     "totale": 4.2
+    },
+    "fine": "2025-07-16",
+    "inizio": "2025-07-01",
+    "negozi": [
+     {
+      "giorni_con_dati": 16,
+      "negozio": "NEG01",
+      "tassi": {
+       "freschi": 2.25,
+       "ortofrutta": 7.22,
+       "panetteria": 5.96
+      },
+      "totale": 3.95
+     },
+     {
+      "giorni_con_dati": 16,
+      "negozio": "NEG06",
+      "tassi": {
+       "freschi": 2.35,
+       "ortofrutta": 6.91,
+       "panetteria": 5.96
+      },
+      "totale": 3.95
+     },
+     {
+      "giorni_con_dati": 16,
+      "negozio": "NEG02",
+      "tassi": {
+       "freschi": 2.26,
+       "ortofrutta": 7.33,
+       "panetteria": 6.44
+      },
+      "totale": 4.03
+     },
+     {
+      "giorni_con_dati": 16,
+      "negozio": "NEG04",
+      "tassi": {
+       "freschi": 2.18,
+       "ortofrutta": 7.65,
+       "panetteria": 6.49
+      },
+      "totale": 4.09
+     },
+     {
+      "giorni_con_dati": 16,
+      "negozio": "NEG03",
+      "tassi": {
+       "freschi": 2.26,
+       "ortofrutta": 7.92,
+       "panetteria": 6.49
+      },
+      "totale": 4.22
+     },
+     {
+      "giorni_con_dati": 16,
+      "negozio": "NEG05",
+      "tassi": {
+       "freschi": 2.21,
+       "ortofrutta": 6.97,
+       "panetteria": 12.98
+      },
+      "totale": 4.7
+     }
+    ],
+    "negozio": "NEG01",
+    "posizione": 1,
+    "sopra_soglia": [
+     {
+      "negozio": "NEG01",
+      "reparto": "ortofrutta",
+      "soglia": 7.0,
+      "tasso": 7.22
+     },
+     {
+      "negozio": "NEG02",
+      "reparto": "ortofrutta",
+      "soglia": 7.0,
+      "tasso": 7.33
+     },
+     {
+      "negozio": "NEG04",
+      "reparto": "ortofrutta",
+      "soglia": 7.0,
+      "tasso": 7.65
+     },
+     {
+      "negozio": "NEG03",
+      "reparto": "ortofrutta",
+      "soglia": 7.0,
+      "tasso": 7.92
+     },
+     {
+      "negozio": "NEG05",
+      "reparto": "panetteria",
+      "soglia": 8.0,
+      "tasso": 12.98
+     }
+    ]
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, su tutti i negozi nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, sommando i giorni del periodo.\n- Tasso complessivo = scarti dei tre reparti / vendite dei tre reparti × 100.\n- Altri negozi = rapporto dei totali di tutti gli altri negozi insieme (non la media dei loro tassi).\n- Si confrontano solo rapporti, mai euro o kg: i negozi hanno dimensioni diverse.\n- Posizione: negozi ordinati dal tasso complessivo più basso al più alto.\n- Reparti segnalati: tasso medio del periodo sopra la soglia giornaliera del manuale.",
+   "testo": "Confronto dei tassi di scarto (scarti / vendite dello stesso reparto), dal 1 luglio 2025 al 16 luglio 2025:\n- NEG01: complessivo 3,95%; ortofrutta 7,22%, panetteria 5,96%, freschi 2,25%\n- altri 5 negozi insieme: complessivo 4,20%; ortofrutta 7,35%, panetteria 7,64%, freschi 2,26%\n- differenza del complessivo: -0,25 punti percentuali (più basso degli altri negozi)\n- posizione di NEG01: 1° su 6 (1° = tasso complessivo più basso)\nTutti i negozi, dal tasso complessivo più basso al più alto:\n  1. NEG01 3,95% (ortofrutta 7,22%, panetteria 5,96%, freschi 2,25%)\n  2. NEG06 3,95% (ortofrutta 6,91%, panetteria 5,96%, freschi 2,35%)\n  3. NEG02 4,03% (ortofrutta 7,33%, panetteria 6,44%, freschi 2,26%)\n  4. NEG04 4,09% (ortofrutta 7,65%, panetteria 6,49%, freschi 2,18%)\n  5. NEG03 4,22% (ortofrutta 7,92%, panetteria 6,49%, freschi 2,26%)\n  6. NEG05 4,70% (ortofrutta 6,97%, panetteria 12,98%, freschi 2,21%)\nReparti con il tasso medio del periodo sopra la soglia giornaliera del manuale (valore fuori scala, non un'anomalia del manuale):\n  - NEG01 ortofrutta 7,22% (soglia 7,0%)\n  - NEG02 ortofrutta 7,33% (soglia 7,0%)\n  - NEG04 ortofrutta 7,65% (soglia 7,0%)\n  - NEG03 ortofrutta 7,92% (soglia 7,0%)\n  - NEG05 panetteria 12,98% (soglia 8,0%)"
+  },
+  "stato": 200
+ },
+ "fornitore 2026-03-01 2026-03-31": {
+  "corpo": {
+   "esito": {
+    "altri_negozi": {
+     "numero": 5,
+     "tassi": {
+      "freschi": 2.25,
+      "ortofrutta": 4.57,
+      "panetteria": 7.15
+     },
+     "totale": 3.41
+    },
+    "fine": "2026-03-09",
+    "inizio": "2026-03-01",
+    "negozi": [
+     {
+      "giorni_con_dati": 9,
+      "negozio": "NEG06",
+      "tassi": {
+       "freschi": 1.93,
+       "ortofrutta": 4.79,
+       "panetteria": 5.73
+      },
+      "totale": 3.11
+     },
+     {
+      "giorni_con_dati": 9,
+      "negozio": "NEG04",
+      "tassi": {
+       "freschi": 2.31,
+       "ortofrutta": 4.57,
+       "panetteria": 5.51
+      },
+      "totale": 3.26
+     },
+     {
+      "giorni_con_dati": 9,
+      "negozio": "NEG02",
+      "tassi": {
+       "freschi": 2.32,
+       "ortofrutta": 4.74,
+       "panetteria": 5.34
+      },
+      "totale": 3.3
+     },
+     {
+      "giorni_con_dati": 9,
+      "negozio": "NEG01",
+      "tassi": {
+       "freschi": 2.33,
+       "ortofrutta": 4.63,
+       "panetteria": 6.05
+      },
+      "totale": 3.33
+     },
+     {
+      "giorni_con_dati": 9,
+      "negozio": "NEG03",
+      "tassi": {
+       "freschi": 2.52,
+       "ortofrutta": 4.5,
+       "panetteria": 6.56
+      },
+      "totale": 3.49
+     },
+     {
+      "giorni_con_dati": 9,
+      "negozio": "NEG05",
+      "tassi": {
+       "freschi": 2.35,
+       "ortofrutta": 4.14,
+       "panetteria": 12.58
+      },
+      "totale": 3.99
+     }
+    ],
+    "negozio": "NEG03",
+    "posizione": 5,
+    "sopra_soglia": [
+     {
+      "negozio": "NEG05",
+      "reparto": "panetteria",
+      "soglia": 8.0,
+      "tasso": 12.58
+     }
+    ]
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, su tutti i negozi nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, sommando i giorni del periodo.\n- Tasso complessivo = scarti dei tre reparti / vendite dei tre reparti × 100.\n- Altri negozi = rapporto dei totali di tutti gli altri negozi insieme (non la media dei loro tassi).\n- Si confrontano solo rapporti, mai euro o kg: i negozi hanno dimensioni diverse.\n- Posizione: negozi ordinati dal tasso complessivo più basso al più alto.\n- Reparti segnalati: tasso medio del periodo sopra la soglia giornaliera del manuale.",
+   "testo": "Confronto dei tassi di scarto (scarti / vendite dello stesso reparto), dal 1 marzo 2026 al 9 marzo 2026:\n- NEG03: complessivo 3,49%; ortofrutta 4,50%, panetteria 6,56%, freschi 2,52%\n- altri 5 negozi insieme: complessivo 3,41%; ortofrutta 4,57%, panetteria 7,15%, freschi 2,25%\n- differenza del complessivo: 0,08 punti percentuali (più alto degli altri negozi)\n- posizione di NEG03: 5° su 6 (1° = tasso complessivo più basso)\nTutti i negozi, dal tasso complessivo più basso al più alto:\n  1. NEG06 3,11% (ortofrutta 4,79%, panetteria 5,73%, freschi 1,93%)\n  2. NEG04 3,26% (ortofrutta 4,57%, panetteria 5,51%, freschi 2,31%)\n  3. NEG02 3,30% (ortofrutta 4,74%, panetteria 5,34%, freschi 2,32%)\n  4. NEG01 3,33% (ortofrutta 4,63%, panetteria 6,05%, freschi 2,33%)\n  5. NEG03 3,49% (ortofrutta 4,50%, panetteria 6,56%, freschi 2,52%)\n  6. NEG05 3,99% (ortofrutta 4,14%, panetteria 12,58%, freschi 2,35%)\nReparti con il tasso medio del periodo sopra la soglia giornaliera del manuale (valore fuori scala, non un'anomalia del manuale):\n  - NEG05 panetteria 12,58% (soglia 8,0%)\nI dati arrivano fino a ieri: il periodo è stato limitato al 2026-03-09."
+  },
+  "stato": 200
+ },
+ "t_fine_mese_neg04 2026-01-31 2026-01-31": {
+  "corpo": {
+   "esito": {
+    "altri_negozi": {
+     "numero": 5,
+     "tassi": {
+      "freschi": 2.24,
+      "ortofrutta": 4.6,
+      "panetteria": 6.8
+     },
+     "totale": 3.36
+    },
+    "fine": "2026-01-31",
+    "inizio": "2026-01-31",
+    "negozi": [
+     {
+      "giorni_con_dati": 1,
+      "negozio": "NEG02",
+      "tassi": {
+       "freschi": 1.59,
+       "ortofrutta": 4.23,
+       "panetteria": 5.3
+      },
+      "totale": 2.69
+     },
+     {
+      "giorni_con_dati": 1,
+      "negozio": "NEG05",
+      "tassi": {
+       "freschi": 1.27,
+       "ortofrutta": 5.35,
+       "panetteria": 9.29
+      },
+      "totale": 3.16
+     },
+     {
+      "giorni_con_dati": 1,
+      "negozio": "NEG04",
+      "tassi": {
+       "freschi": 1.75,
+       "ortofrutta": 5.38,
+       "panetteria": 7.24
+      },
+      "totale": 3.34
+     },
+     {
+      "giorni_con_dati": 1,
+      "negozio": "NEG06",
+      "tassi": {
+       "freschi": 2.52,
+       "ortofrutta": 4.91,
+       "panetteria": 4.46
+      },
+      "totale": 3.35
+     },
+     {
+      "giorni_con_dati": 1,
+      "negozio": "NEG03",
+      "tassi": {
+       "freschi": 2.21,
+       "ortofrutta": 5.24,
+       "panetteria": 7.73
+      },
+      "totale": 3.65
+     },
+     {
+      "giorni_con_dati": 1,
+      "negozio": "NEG01",
+      "tassi": {
+       "freschi": 3.36,
+       "ortofrutta": 3.34,
+       "panetteria": 6.8
+      },
+      "totale": 3.75
+     }
+    ],
+    "negozio": "NEG04",
+    "posizione": 3,
+    "sopra_soglia": [
+     {
+      "negozio": "NEG05",
+      "reparto": "panetteria",
+      "soglia": 8.0,
+      "tasso": 9.29
+     }
+    ]
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, su tutti i negozi nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, sommando i giorni del periodo.\n- Tasso complessivo = scarti dei tre reparti / vendite dei tre reparti × 100.\n- Altri negozi = rapporto dei totali di tutti gli altri negozi insieme (non la media dei loro tassi).\n- Si confrontano solo rapporti, mai euro o kg: i negozi hanno dimensioni diverse.\n- Posizione: negozi ordinati dal tasso complessivo più basso al più alto.\n- Reparti segnalati: tasso medio del periodo sopra la soglia giornaliera del manuale.",
+   "testo": "Confronto dei tassi di scarto (scarti / vendite dello stesso reparto), 31 gennaio 2026:\n- NEG04: complessivo 3,34%; ortofrutta 5,38%, panetteria 7,24%, freschi 1,75%\n- altri 5 negozi insieme: complessivo 3,36%; ortofrutta 4,60%, panetteria 6,80%, freschi 2,24%\n- differenza del complessivo: -0,02 punti percentuali (più basso degli altri negozi)\n- posizione di NEG04: 3° su 6 (1° = tasso complessivo più basso)\nTutti i negozi, dal tasso complessivo più basso al più alto:\n  1. NEG02 2,69% (ortofrutta 4,23%, panetteria 5,30%, freschi 1,59%)\n  2. NEG05 3,16% (ortofrutta 5,35%, panetteria 9,29%, freschi 1,27%)\n  3. NEG04 3,34% (ortofrutta 5,38%, panetteria 7,24%, freschi 1,75%)\n  4. NEG06 3,35% (ortofrutta 4,91%, panetteria 4,46%, freschi 2,52%)\n  5. NEG03 3,65% (ortofrutta 5,24%, panetteria 7,73%, freschi 2,21%)\n  6. NEG01 3,75% (ortofrutta 3,34%, panetteria 6,80%, freschi 3,36%)\nReparti con il tasso medio del periodo sopra la soglia giornaliera del manuale (valore fuori scala, non un'anomalia del manuale):\n  - NEG05 panetteria 9,29% (soglia 8,0%)"
+  },
+  "stato": 200
+ },
+ "t_inizio_dati 2024-08-01 2024-08-31": {
+  "corpo": {
+   "detail": "Nessun dato per il negozio NEG01 dal 1 agosto 2024 al 31 agosto 2024."
+  },
+  "stato": 404
+ },
+ "t_lunedi_neg02 2025-09-01 2025-11-30": {
+  "corpo": {
+   "esito": {
+    "altri_negozi": {
+     "numero": 5,
+     "tassi": {
+      "freschi": 2.23,
+      "ortofrutta": 4.62,
+      "panetteria": 7.24
+     },
+     "totale": 3.43
+    },
+    "fine": "2025-11-30",
+    "inizio": "2025-09-01",
+    "negozi": [
+     {
+      "giorni_con_dati": 91,
+      "negozio": "NEG06",
+      "tassi": {
+       "freschi": 2.17,
+       "ortofrutta": 4.59,
+       "panetteria": 6.08
+      },
+      "totale": 3.25
+     },
+     {
+      "giorni_con_dati": 91,
+      "negozio": "NEG03",
+      "tassi": {
+       "freschi": 2.25,
+       "ortofrutta": 4.54,
+       "panetteria": 5.99
+      },
+      "totale": 3.28
+     },
+     {
+      "giorni_con_dati": 91,
+      "negozio": "NEG04",
+      "tassi": {
+       "freschi": 2.21,
+       "ortofrutta": 4.63,
+       "panetteria": 6.15
+      },
+      "totale": 3.29
+     },
+     {
+      "giorni_con_dati": 91,
+      "negozio": "NEG01",
+      "tassi": {
+       "freschi": 2.32,
+       "ortofrutta": 4.74,
+       "panetteria": 6.05
+      },
+      "totale": 3.37
+     },
+     {
+      "giorni_con_dati": 91,
+      "negozio": "NEG02",
+      "tassi": {
+       "freschi": 2.3,
+       "ortofrutta": 4.65,
+       "panetteria": 6.34
+      },
+      "totale": 3.38
+     },
+     {
+      "giorni_con_dati": 91,
+      "negozio": "NEG05",
+      "tassi": {
+       "freschi": 2.19,
+       "ortofrutta": 4.63,
+       "panetteria": 11.95
+      },
+      "totale": 3.94
+     }
+    ],
+    "negozio": "NEG02",
+    "posizione": 5,
+    "sopra_soglia": [
+     {
+      "negozio": "NEG05",
+      "reparto": "panetteria",
+      "soglia": 8.0,
+      "tasso": 11.95
+     }
+    ]
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, su tutti i negozi nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, sommando i giorni del periodo.\n- Tasso complessivo = scarti dei tre reparti / vendite dei tre reparti × 100.\n- Altri negozi = rapporto dei totali di tutti gli altri negozi insieme (non la media dei loro tassi).\n- Si confrontano solo rapporti, mai euro o kg: i negozi hanno dimensioni diverse.\n- Posizione: negozi ordinati dal tasso complessivo più basso al più alto.\n- Reparti segnalati: tasso medio del periodo sopra la soglia giornaliera del manuale.",
+   "testo": "Confronto dei tassi di scarto (scarti / vendite dello stesso reparto), dal 1 settembre 2025 al 30 novembre 2025:\n- NEG02: complessivo 3,38%; ortofrutta 4,65%, panetteria 6,34%, freschi 2,30%\n- altri 5 negozi insieme: complessivo 3,43%; ortofrutta 4,62%, panetteria 7,24%, freschi 2,23%\n- differenza del complessivo: -0,05 punti percentuali (più basso degli altri negozi)\n- posizione di NEG02: 5° su 6 (1° = tasso complessivo più basso)\nTutti i negozi, dal tasso complessivo più basso al più alto:\n  1. NEG06 3,25% (ortofrutta 4,59%, panetteria 6,08%, freschi 2,17%)\n  2. NEG03 3,28% (ortofrutta 4,54%, panetteria 5,99%, freschi 2,25%)\n  3. NEG04 3,29% (ortofrutta 4,63%, panetteria 6,15%, freschi 2,21%)\n  4. NEG01 3,37% (ortofrutta 4,74%, panetteria 6,05%, freschi 2,32%)\n  5. NEG02 3,38% (ortofrutta 4,65%, panetteria 6,34%, freschi 2,30%)\n  6. NEG05 3,94% (ortofrutta 4,63%, panetteria 11,95%, freschi 2,19%)\nReparti con il tasso medio del periodo sopra la soglia giornaliera del manuale (valore fuori scala, non un'anomalia del manuale):\n  - NEG05 panetteria 11,95% (soglia 8,0%)"
+  },
+  "stato": 200
+ },
+ "tranquilla 2026-08-01 2026-08-31": {
+  "corpo": {
+   "esito": {
+    "altri_negozi": {
+     "numero": 5,
+     "tassi": {
+      "freschi": 2.25,
+      "ortofrutta": 5.67,
+      "panetteria": 7.32
+     },
+     "totale": 3.71
+    },
+    "fine": "2026-08-31",
+    "inizio": "2026-08-01",
+    "negozi": [
+     {
+      "giorni_con_dati": 31,
+      "negozio": "NEG02",
+      "tassi": {
+       "freschi": 2.19,
+       "ortofrutta": 5.46,
+       "panetteria": 5.78
+      },
+      "totale": 3.44
+     },
+     {
+      "giorni_con_dati": 31,
+      "negozio": "NEG03",
+      "tassi": {
+       "freschi": 2.18,
+       "ortofrutta": 5.63,
+       "panetteria": 6.04
+      },
+      "totale": 3.51
+     },
+     {
+      "giorni_con_dati": 31,
+      "negozio": "NEG01",
+      "tassi": {
+       "freschi": 2.45,
+       "ortofrutta": 5.68,
+       "panetteria": 4.9
+      },
+      "totale": 3.55
+     },
+     {
+      "giorni_con_dati": 31,
+      "negozio": "NEG04",
+      "tassi": {
+       "freschi": 2.14,
+       "ortofrutta": 5.73,
+       "panetteria": 6.47
+      },
+      "totale": 3.56
+     },
+     {
+      "giorni_con_dati": 31,
+      "negozio": "NEG06",
+      "tassi": {
+       "freschi": 2.41,
+       "ortofrutta": 5.54,
+       "panetteria": 6.4
+      },
+      "totale": 3.67
+     },
+     {
+      "giorni_con_dati": 31,
+      "negozio": "NEG05",
+      "tassi": {
+       "freschi": 2.25,
+       "ortofrutta": 5.99,
+       "panetteria": 12.14
+      },
+      "totale": 4.36
+     }
+    ],
+    "negozio": "NEG01",
+    "posizione": 3,
+    "sopra_soglia": [
+     {
+      "negozio": "NEG05",
+      "reparto": "panetteria",
+      "soglia": 8.0,
+      "tasso": 12.14
+     }
+    ]
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, su tutti i negozi nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, sommando i giorni del periodo.\n- Tasso complessivo = scarti dei tre reparti / vendite dei tre reparti × 100.\n- Altri negozi = rapporto dei totali di tutti gli altri negozi insieme (non la media dei loro tassi).\n- Si confrontano solo rapporti, mai euro o kg: i negozi hanno dimensioni diverse.\n- Posizione: negozi ordinati dal tasso complessivo più basso al più alto.\n- Reparti segnalati: tasso medio del periodo sopra la soglia giornaliera del manuale.",
+   "testo": "Confronto dei tassi di scarto (scarti / vendite dello stesso reparto), dal 1 agosto 2026 al 31 agosto 2026:\n- NEG01: complessivo 3,55%; ortofrutta 5,68%, panetteria 4,90%, freschi 2,45%\n- altri 5 negozi insieme: complessivo 3,71%; ortofrutta 5,67%, panetteria 7,32%, freschi 2,25%\n- differenza del complessivo: -0,16 punti percentuali (più basso degli altri negozi)\n- posizione di NEG01: 3° su 6 (1° = tasso complessivo più basso)\nTutti i negozi, dal tasso complessivo più basso al più alto:\n  1. NEG02 3,44% (ortofrutta 5,46%, panetteria 5,78%, freschi 2,19%)\n  2. NEG03 3,51% (ortofrutta 5,63%, panetteria 6,04%, freschi 2,18%)\n  3. NEG01 3,55% (ortofrutta 5,68%, panetteria 4,90%, freschi 2,45%)\n  4. NEG04 3,56% (ortofrutta 5,73%, panetteria 6,47%, freschi 2,14%)\n  5. NEG06 3,67% (ortofrutta 5,54%, panetteria 6,40%, freschi 2,41%)\n  6. NEG05 4,36% (ortofrutta 5,99%, panetteria 12,14%, freschi 2,25%)\nReparti con il tasso medio del periodo sopra la soglia giornaliera del manuale (valore fuori scala, non un'anomalia del manuale):\n  - NEG05 panetteria 12,14% (soglia 8,0%)"
+  },
+  "stato": 200
+ },
+ "tranquilla 2026-08-24 2026-08-30": {
+  "corpo": {
+   "esito": {
+    "altri_negozi": {
+     "numero": 5,
+     "tassi": {
+      "freschi": 2.27,
+      "ortofrutta": 5.68,
+      "panetteria": 7.59
+     },
+     "totale": 3.75
+    },
+    "fine": "2026-08-30",
+    "inizio": "2026-08-24",
+    "negozi": [
+     {
+      "giorni_con_dati": 7,
+      "negozio": "NEG02",
+      "tassi": {
+       "freschi": 2.16,
+       "ortofrutta": 5.24,
+       "panetteria": 5.57
+      },
+      "totale": 3.32
+     },
+     {
+      "giorni_con_dati": 7,
+      "negozio": "NEG03",
+      "tassi": {
+       "freschi": 2.15,
+       "ortofrutta": 5.64,
+       "panetteria": 6.3
+      },
+      "totale": 3.49
+     },
+     {
+      "giorni_con_dati": 7,
+      "negozio": "NEG04",
+      "tassi": {
+       "freschi": 2.08,
+       "ortofrutta": 5.41,
+       "panetteria": 7.14
+      },
+      "totale": 3.51
+     },
+     {
+      "giorni_con_dati": 7,
+      "negozio": "NEG01",
+      "tassi": {
+       "freschi": 2.72,
+       "ortofrutta": 5.6,
+       "panetteria": 4.48
+      },
+      "totale": 3.65
+     },
+     {
+      "giorni_con_dati": 7,
+      "negozio": "NEG06",
+      "tassi": {
+       "freschi": 2.73,
+       "ortofrutta": 5.58,
+       "panetteria": 6.37
+      },
+      "totale": 3.89
+     },
+     {
+      "giorni_con_dati": 7,
+      "negozio": "NEG05",
+      "tassi": {
+       "freschi": 2.08,
+       "ortofrutta": 6.43,
+       "panetteria": 12.92
+      },
+      "totale": 4.45
+     }
+    ],
+    "negozio": "NEG01",
+    "posizione": 4,
+    "sopra_soglia": [
+     {
+      "negozio": "NEG05",
+      "reparto": "panetteria",
+      "soglia": 8.0,
+      "tasso": 12.92
+     }
+    ]
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, su tutti i negozi nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, sommando i giorni del periodo.\n- Tasso complessivo = scarti dei tre reparti / vendite dei tre reparti × 100.\n- Altri negozi = rapporto dei totali di tutti gli altri negozi insieme (non la media dei loro tassi).\n- Si confrontano solo rapporti, mai euro o kg: i negozi hanno dimensioni diverse.\n- Posizione: negozi ordinati dal tasso complessivo più basso al più alto.\n- Reparti segnalati: tasso medio del periodo sopra la soglia giornaliera del manuale.",
+   "testo": "Confronto dei tassi di scarto (scarti / vendite dello stesso reparto), dal 24 agosto 2026 al 30 agosto 2026:\n- NEG01: complessivo 3,65%; ortofrutta 5,60%, panetteria 4,48%, freschi 2,72%\n- altri 5 negozi insieme: complessivo 3,75%; ortofrutta 5,68%, panetteria 7,59%, freschi 2,27%\n- differenza del complessivo: -0,10 punti percentuali (più basso degli altri negozi)\n- posizione di NEG01: 4° su 6 (1° = tasso complessivo più basso)\nTutti i negozi, dal tasso complessivo più basso al più alto:\n  1. NEG02 3,32% (ortofrutta 5,24%, panetteria 5,57%, freschi 2,16%)\n  2. NEG03 3,49% (ortofrutta 5,64%, panetteria 6,30%, freschi 2,15%)\n  3. NEG04 3,51% (ortofrutta 5,41%, panetteria 7,14%, freschi 2,08%)\n  4. NEG01 3,65% (ortofrutta 5,60%, panetteria 4,48%, freschi 2,72%)\n  5. NEG06 3,89% (ortofrutta 5,58%, panetteria 6,37%, freschi 2,73%)\n  6. NEG05 4,45% (ortofrutta 6,43%, panetteria 12,92%, freschi 2,08%)\nReparti con il tasso medio del periodo sopra la soglia giornaliera del manuale (valore fuori scala, non un'anomalia del manuale):\n  - NEG05 panetteria 12,92% (soglia 8,0%)"
+  },
+  "stato": 200
+ }
+}

@@ -465,3 +465,33 @@
   all'Italia d'inverno); il campo strumenti della riga di fine
   richiesta resta vuoto per le richieste finite con un errore; i token
   della richiesta non comprendono gli embedding della ricerca.
+
+## 2026-11-26 – DuckDB nel data agent: analisi e test di riferimento
+- Richiesta del docente: introdurre DuckDB (o SQLite) per rendere
+  l'agente pronto a volumi di produzione. Scelte: DuckDB in memoria,
+  dentro il data agent; validazione e pulizia restano in pandas; il
+  pandas agent resta su pandas; su DuckDB solo gli strumenti fissi
+  (briefing, soglie, confronto).
+- Analisi (parte 0), con prove sui dati:
+  - le somme in virgola mobile di DuckDB e pandas non coincidono bit per
+    bit (23 su 24 somme per negozio); la differenza è minima (4e-16 in
+    proporzione) ma su 1.728 somme mensili 3 cambiano dopo
+    l'arrotondamento al centesimo. Per non cambiare nessuna risposta,
+    DuckDB seleziona le righe e le somme restano in pandas (decisione
+    presa insieme);
+  - il DataFrame pulito non è ordinato per data e negozio (399 righe
+    fuori posto): la tabella avrà una colonna con la posizione
+    originale, così le somme sulle righe selezionate restano identiche;
+  - valori mancanti solo in ore_assenza e settimana; nessuna divisione
+    per zero nei dati;
+  - DuckDB affianca pandas (il pandas agent ha ancora bisogno dei dati
+    in memoria): la memoria salirà un po', il guadagno atteso è nel
+    tempo degli strumenti fissi, che non copieranno più tutti i dati.
+- Test di riferimento (parte 1), prima di toccare il codice:
+  tests/test_riferimenti.py passa dagli endpoint /briefing, /soglie e
+  /confronto e confronta le risposte con tests/riferimenti/*.json
+  (numeri con tolleranza 1e-9, testi identici; il grafico come valori).
+  Casi: i tre scenari e 6 scenari aggiunti solo nel test (tutti i 6
+  negozi, lunedì con settimana di un giorno, inizio e fine mese, inizio
+  dei dati, giorno senza dati), 11 periodi per le soglie e 7 per il
+  confronto, comprese risposte 404.

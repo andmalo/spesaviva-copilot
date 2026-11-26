@@ -243,7 +243,7 @@ passa, ciò che la pulizia non può sistemare ferma il caricamento.
 
 ### `prompt_data_agent.txt`, `tests/`
 Prompt del pandas agent (calibrato con i test); test pytest (pulizia, validazione, log,
-date degli scenari, briefing, soglie, confronto, grafici, sicurezza). Il notebook della fase di prototipazione
+date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici). Il notebook della fase di prototipazione
 è in `notebooks/prototipo_data_agent.ipynb`, nella radice del repository.
 
 ### `benchmark/benchmark.py`

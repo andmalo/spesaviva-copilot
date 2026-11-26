@@ -1,0 +1,1569 @@
+{
+ "caldo 2025-06-25 2025-07-20": {
+  "corpo": {
+   "esito": {
+    "fine": "2025-07-16",
+    "inizio": "2025-06-25",
+    "negozio": "NEG01",
+    "rotture": [],
+    "scarti": {
+     "freschi": [],
+     "ortofrutta": [
+      {
+       "al": "2025-07-10",
+       "dal": "2025-07-08",
+       "giorni": 3,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 10.197758416278365
+      },
+      {
+       "al": "2025-07-16",
+       "dal": "2025-07-12",
+       "giorni": 5,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.889664016622635
+      }
+     ],
+     "panetteria": [
+      {
+       "al": "2025-06-28",
+       "dal": "2025-06-28",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.173756586556998
+      },
+      {
+       "al": "2025-07-10",
+       "dal": "2025-07-09",
+       "giorni": 2,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.264449932609832
+      }
+     ]
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [
+      {
+       "doppio_normale": 10.0,
+       "giorno": "2025-07-10",
+       "tasso": 10.197758416278365
+      }
+     ],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-06-29",
+      "lunedi": "2025-06-23",
+      "tasso_assenze": 5.086379476532958
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-07-06",
+      "lunedi": "2025-06-30",
+      "tasso_assenze": 5.015835604330853
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-07-13",
+      "lunedi": "2025-07-07",
+      "tasso_assenze": 4.693862441696898
+     },
+     {
+      "completa": false,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-07-16",
+      "lunedi": "2025-07-14",
+      "tasso_assenze": 5.178837555886736
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 429.8,
+    "fine": "2025-07-16",
+    "giorni_con_dati": 22,
+    "inizio": "2025-06-25",
+    "negozio": "NEG01",
+    "obiettivo": 642180.0,
+    "scontrini": 24064,
+    "scontrino_medio": 25.48,
+    "scostamento_pct": -4.5,
+    "tasso_scarto": {
+     "freschi": 2.18,
+     "ortofrutta": 6.73,
+     "panetteria": 5.96
+    },
+    "vendite": 613264.75
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": false,
+    "rotture": false,
+    "scarti": true,
+    "scarti_area_manager": true
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG01, dal 25 giugno 2025 al 16 luglio 2025:\n- Scarto ortofrutta: SOGLIA SUPERATA, sopra il 7,0% per 3 giorni consecutivi (dal 8 luglio 2025 al 10 luglio 2025; soglia: 3 giorni).\n- Scarto ortofrutta: SOGLIA SUPERATA, sopra il 7,0% per 5 giorni consecutivi (dal 12 luglio 2025 al 16 luglio 2025; soglia: 3 giorni).\n- Scarto ortofrutta: 10,20% il 10 luglio 2025, oltre il 10,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 23 giugno 2025 al 29 giugno 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,09% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 30 giugno 2025 al 6 luglio 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,02% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 7 luglio 2025 al 13 luglio 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,69% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 14 luglio 2025 al 16 luglio 2025 (non completa): 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,18% delle ore pianificate (soglia 10%: sotto soglia).\nI dati arrivano fino a ieri: il periodo è stato limitato al 2025-07-16.",
+   "testo_kpi": "KPI del negozio NEG01, dal 25 giugno 2025 al 16 luglio 2025 (22 giorni con dati):\n- vendite 613.264,75 € contro un obiettivo di 642.180,00 € (scostamento -4,50%)\n- scontrini 24.064, scontrino medio 25,48 €\n- tasso di scarto per reparto: ortofrutta 6,73% (soglia 7,0%), panetteria 5,96% (soglia 8,0%), freschi 2,18% (soglia 3,5%)\n- eccedenze donate: 429,8 kg"
+  },
+  "stato": 200
+ },
+ "caldo 2025-07-07 2025-07-13": {
+  "corpo": {
+   "esito": {
+    "fine": "2025-07-13",
+    "inizio": "2025-07-07",
+    "negozio": "NEG01",
+    "rotture": [],
+    "scarti": {
+     "freschi": [],
+     "ortofrutta": [
+      {
+       "al": "2025-07-10",
+       "dal": "2025-07-08",
+       "giorni": 3,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 10.197758416278365
+      },
+      {
+       "al": "2025-07-13",
+       "dal": "2025-07-12",
+       "giorni": 2,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 8.221208727595366
+      }
+     ],
+     "panetteria": [
+      {
+       "al": "2025-07-10",
+       "dal": "2025-07-09",
+       "giorni": 2,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.264449932609832
+      }
+     ]
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [
+      {
+       "doppio_normale": 10.0,
+       "giorno": "2025-07-10",
+       "tasso": 10.197758416278365
+      }
+     ],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-07-13",
+      "lunedi": "2025-07-07",
+      "tasso_assenze": 4.693862441696898
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 134.4,
+    "fine": "2025-07-13",
+    "giorni_con_dati": 7,
+    "inizio": "2025-07-07",
+    "negozio": "NEG01",
+    "obiettivo": 206780.0,
+    "scontrini": 7896,
+    "scontrino_medio": 25.35,
+    "scostamento_pct": -3.21,
+    "tasso_scarto": {
+     "freschi": 2.27,
+     "ortofrutta": 8.43,
+     "panetteria": 6.6
+    },
+    "vendite": 200147.21
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": false,
+    "rotture": false,
+    "scarti": true,
+    "scarti_area_manager": true
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG01, dal 7 luglio 2025 al 13 luglio 2025:\n- Scarto ortofrutta: SOGLIA SUPERATA, sopra il 7,0% per 3 giorni consecutivi (dal 8 luglio 2025 al 10 luglio 2025; soglia: 3 giorni).\n- Scarto ortofrutta: 10,20% il 10 luglio 2025, oltre il 10,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 7 luglio 2025 al 13 luglio 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,69% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG01, dal 7 luglio 2025 al 13 luglio 2025 (7 giorni con dati):\n- vendite 200.147,21 € contro un obiettivo di 206.780,00 € (scostamento -3,21%)\n- scontrini 7.896, scontrino medio 25,35 €\n- tasso di scarto per reparto: ortofrutta 8,43% (soglia 7,0%), panetteria 6,60% (soglia 8,0%), freschi 2,27% (soglia 3,5%)\n- eccedenze donate: 134,4 kg"
+  },
+  "stato": 200
+ },
+ "caldo 2025-07-14 2025-07-16": {
+  "corpo": {
+   "esito": {
+    "fine": "2025-07-16",
+    "inizio": "2025-07-14",
+    "negozio": "NEG01",
+    "rotture": [],
+    "scarti": {
+     "freschi": [],
+     "ortofrutta": [
+      {
+       "al": "2025-07-16",
+       "dal": "2025-07-12",
+       "giorni": 5,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.889664016622635
+      }
+     ],
+     "panetteria": []
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": false,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-07-16",
+      "lunedi": "2025-07-14",
+      "tasso_assenze": 5.178837555886736
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 61.6,
+    "fine": "2025-07-16",
+    "giorni_con_dati": 3,
+    "inizio": "2025-07-14",
+    "negozio": "NEG01",
+    "obiettivo": 75080.0,
+    "scontrini": 2946,
+    "scontrino_medio": 24.05,
+    "scostamento_pct": -5.64,
+    "tasso_scarto": {
+     "freschi": 1.95,
+     "ortofrutta": 7.97,
+     "panetteria": 5.95
+    },
+    "vendite": 70841.8
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": false,
+    "rotture": false,
+    "scarti": true,
+    "scarti_area_manager": false
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG01, dal 14 luglio 2025 al 16 luglio 2025:\n- Scarto ortofrutta: SOGLIA SUPERATA, sopra il 7,0% per 5 giorni consecutivi (dal 12 luglio 2025 al 16 luglio 2025; soglia: 3 giorni).\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 14 luglio 2025 al 16 luglio 2025 (non completa): 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,18% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG01, dal 14 luglio 2025 al 16 luglio 2025 (3 giorni con dati):\n- vendite 70.841,80 € contro un obiettivo di 75.080,00 € (scostamento -5,64%)\n- scontrini 2.946, scontrino medio 24,05 €\n- tasso di scarto per reparto: ortofrutta 7,97% (soglia 7,0%), panetteria 5,95% (soglia 8,0%), freschi 1,95% (soglia 3,5%)\n- eccedenze donate: 61,6 kg"
+  },
+  "stato": 200
+ },
+ "fornitore 2026-02-15 2026-03-09": {
+  "corpo": {
+   "esito": {
+    "fine": "2026-03-09",
+    "inizio": "2026-02-15",
+    "negozio": "NEG03",
+    "rotture": [
+     {
+      "al": "2026-03-05",
+      "dal": "2026-03-04",
+      "giorni": 2,
+      "valori": [
+       67,
+       66
+      ]
+     }
+    ],
+    "scarti": {
+     "freschi": [
+      {
+       "al": "2026-02-19",
+       "dal": "2026-02-19",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 3.5873346886592756
+      }
+     ],
+     "ortofrutta": [
+      {
+       "al": "2026-02-18",
+       "dal": "2026-02-18",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 8.383033575939935
+      }
+     ],
+     "panetteria": [
+      {
+       "al": "2026-02-19",
+       "dal": "2026-02-19",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 11.044978527838468
+      },
+      {
+       "al": "2026-02-23",
+       "dal": "2026-02-23",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.665317426501918
+      }
+     ]
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-02-15",
+      "lunedi": "2026-02-09",
+      "tasso_assenze": 6.240381655894122
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-02-22",
+      "lunedi": "2026-02-16",
+      "tasso_assenze": 4.2330867210739065
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 4,
+      "fine": "2026-03-01",
+      "lunedi": "2026-02-23",
+      "tasso_assenze": 4.382189529697159
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 7,
+      "fine": "2026-03-08",
+      "lunedi": "2026-03-02",
+      "tasso_assenze": 3.6872266626451515
+     },
+     {
+      "completa": false,
+      "consegne_in_ritardo": 3,
+      "fine": "2026-03-09",
+      "lunedi": "2026-03-09",
+      "tasso_assenze": 5.915317559153175
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 460.7,
+    "fine": "2026-03-09",
+    "giorni_con_dati": 23,
+    "inizio": "2026-02-15",
+    "negozio": "NEG03",
+    "obiettivo": 717630.0,
+    "scontrini": 27269,
+    "scontrino_medio": 25.83,
+    "scostamento_pct": -1.86,
+    "tasso_scarto": {
+     "freschi": 2.36,
+     "ortofrutta": 4.5,
+     "panetteria": 6.63
+    },
+    "vendite": 704278.55
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": true,
+    "rotture": true,
+    "scarti": false,
+    "scarti_area_manager": false
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG03, dal 15 febbraio 2026 al 9 marzo 2026:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: SOGLIA SUPERATA, oltre 60 per 2 giorni consecutivi (dal 4 marzo 2026 al 5 marzo 2026; valori 67, 66).\n- settimana dal 9 febbraio 2026 al 15 febbraio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 6,24% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 16 febbraio 2026 al 22 febbraio 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,23% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 23 febbraio 2026 al 1 marzo 2026: 4 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 4,38% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 2 marzo 2026 all'8 marzo 2026: 7 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 3,69% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana 9 marzo 2026 (non completa): 3 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 5,92% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG03, dal 15 febbraio 2026 al 9 marzo 2026 (23 giorni con dati):\n- vendite 704.278,55 € contro un obiettivo di 717.630,00 € (scostamento -1,86%)\n- scontrini 27.269, scontrino medio 25,83 €\n- tasso di scarto per reparto: ortofrutta 4,50% (soglia 7,0%), panetteria 6,63% (soglia 8,0%), freschi 2,36% (soglia 3,5%)\n- eccedenze donate: 460,7 kg"
+  },
+  "stato": 200
+ },
+ "fornitore 2026-03-02 2026-03-08": {
+  "corpo": {
+   "esito": {
+    "fine": "2026-03-08",
+    "inizio": "2026-03-02",
+    "negozio": "NEG03",
+    "rotture": [
+     {
+      "al": "2026-03-05",
+      "dal": "2026-03-04",
+      "giorni": 2,
+      "valori": [
+       67,
+       66
+      ]
+     }
+    ],
+    "scarti": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 7,
+      "fine": "2026-03-08",
+      "lunedi": "2026-03-02",
+      "tasso_assenze": 3.6872266626451515
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 147.1,
+    "fine": "2026-03-08",
+    "giorni_con_dati": 7,
+    "inizio": "2026-03-02",
+    "negozio": "NEG03",
+    "obiettivo": 225430.0,
+    "scontrini": 8555,
+    "scontrino_medio": 25.78,
+    "scostamento_pct": -2.16,
+    "tasso_scarto": {
+     "freschi": 2.35,
+     "ortofrutta": 4.68,
+     "panetteria": 6.37
+    },
+    "vendite": 220552.66
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": true,
+    "rotture": true,
+    "scarti": false,
+    "scarti_area_manager": false
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG03, dal 2 marzo 2026 all'8 marzo 2026:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: SOGLIA SUPERATA, oltre 60 per 2 giorni consecutivi (dal 4 marzo 2026 al 5 marzo 2026; valori 67, 66).\n- settimana dal 2 marzo 2026 all'8 marzo 2026: 7 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 3,69% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG03, dal 2 marzo 2026 all'8 marzo 2026 (7 giorni con dati):\n- vendite 220.552,66 € contro un obiettivo di 225.430,00 € (scostamento -2,16%)\n- scontrini 8.555, scontrino medio 25,78 €\n- tasso di scarto per reparto: ortofrutta 4,68% (soglia 7,0%), panetteria 6,37% (soglia 8,0%), freschi 2,35% (soglia 3,5%)\n- eccedenze donate: 147,1 kg"
+  },
+  "stato": 200
+ },
+ "t_inizio_dati 2024-08-01 2024-08-31": {
+  "corpo": {
+   "detail": "Nessun dato per il negozio NEG01 dal 1 agosto 2024 al 31 agosto 2024."
+  },
+  "stato": 404
+ },
+ "t_inizio_mese_domenica 2026-03-01 2026-03-01": {
+  "corpo": {
+   "esito": {
+    "fine": "2026-03-01",
+    "inizio": "2026-03-01",
+    "negozio": "NEG05",
+    "rotture": [],
+    "scarti": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": [
+      {
+       "al": "2026-03-01",
+       "dal": "2026-02-08",
+       "giorni": 22,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 12.818635866009368
+      }
+     ]
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": [
+      {
+       "doppio_normale": 12.0,
+       "giorno": "2026-03-01",
+       "tasso": 12.818635866009368
+      }
+     ]
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-03-01",
+      "lunedi": "2026-02-23",
+      "tasso_assenze": 4.260882941085987
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 22.2,
+    "fine": "2026-03-01",
+    "giorni_con_dati": 1,
+    "inizio": "2026-03-01",
+    "negozio": "NEG05",
+    "obiettivo": 32160.0,
+    "scontrini": 1223,
+    "scontrino_medio": 24.77,
+    "scostamento_pct": -5.82,
+    "tasso_scarto": {
+     "freschi": 2.48,
+     "ortofrutta": 5.94,
+     "panetteria": 12.82
+    },
+    "vendite": 30287.62
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": false,
+    "rotture": false,
+    "scarti": true,
+    "scarti_area_manager": true
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG05, 1 marzo 2026:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: SOGLIA SUPERATA, sopra il 8,0% per 22 giorni consecutivi (dal 8 febbraio 2026 al 1 marzo 2026; soglia: 3 giorni). Da comunicare all'Area Manager (7 giorni o più).\n- Scarto panetteria: 12,82% il 1 marzo 2026, oltre il 12,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 23 febbraio 2026 al 1 marzo 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,26% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG05, 1 marzo 2026 (1 giorni con dati):\n- vendite 30.287,62 € contro un obiettivo di 32.160,00 € (scostamento -5,82%)\n- scontrini 1.223, scontrino medio 24,77 €\n- tasso di scarto per reparto: ortofrutta 5,94% (soglia 7,0%), panetteria 12,82% (soglia 8,0%), freschi 2,48% (soglia 3,5%)\n- eccedenze donate: 22,2 kg"
+  },
+  "stato": 200
+ },
+ "t_lunedi_neg02 2025-12-01 2025-12-15": {
+  "corpo": {
+   "esito": {
+    "fine": "2025-12-15",
+    "inizio": "2025-12-01",
+    "negozio": "NEG02",
+    "rotture": [],
+    "scarti": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": [
+      {
+       "al": "2025-12-08",
+       "dal": "2025-12-08",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 10.010645018910054
+      }
+     ]
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 2,
+      "fine": "2025-12-07",
+      "lunedi": "2025-12-01",
+      "tasso_assenze": 4.894769315143621
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-12-14",
+      "lunedi": "2025-12-08",
+      "tasso_assenze": 4.403349616189812
+     },
+     {
+      "completa": false,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-12-15",
+      "lunedi": "2025-12-15",
+      "tasso_assenze": 3.397027600849257
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 323.0,
+    "fine": "2025-12-15",
+    "giorni_con_dati": 15,
+    "inizio": "2025-12-01",
+    "negozio": "NEG02",
+    "obiettivo": 412830.0,
+    "scontrini": 15893,
+    "scontrino_medio": 25.22,
+    "scostamento_pct": -2.91,
+    "tasso_scarto": {
+     "freschi": 2.2,
+     "ortofrutta": 4.72,
+     "panetteria": 6.22
+    },
+    "vendite": 400822.1
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": false,
+    "rotture": false,
+    "scarti": false,
+    "scarti_area_manager": false
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG02, dal 1 dicembre 2025 al 15 dicembre 2025:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 1 dicembre 2025 al 7 dicembre 2025: 2 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,89% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 8 dicembre 2025 al 14 dicembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,40% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana 15 dicembre 2025 (non completa): 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,40% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG02, dal 1 dicembre 2025 al 15 dicembre 2025 (15 giorni con dati):\n- vendite 400.822,10 € contro un obiettivo di 412.830,00 € (scostamento -2,91%)\n- scontrini 15.893, scontrino medio 25,22 €\n- tasso di scarto per reparto: ortofrutta 4,72% (soglia 7,0%), panetteria 6,22% (soglia 8,0%), freschi 2,20% (soglia 3,5%)\n- eccedenze donate: 323,0 kg"
+  },
+  "stato": 200
+ },
+ "tranquilla 2025-09-01 2026-08-31": {
+  "corpo": {
+   "esito": {
+    "fine": "2026-08-31",
+    "inizio": "2025-09-01",
+    "negozio": "NEG01",
+    "rotture": [],
+    "scarti": {
+     "freschi": [
+      {
+       "al": "2025-09-10",
+       "dal": "2025-09-10",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 3.6786187206691454
+      },
+      {
+       "al": "2025-09-14",
+       "dal": "2025-09-14",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 3.655248693453803
+      },
+      {
+       "al": "2026-01-02",
+       "dal": "2026-01-02",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 3.854916988756149
+      },
+      {
+       "al": "2026-05-04",
+       "dal": "2026-05-03",
+       "giorni": 2,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 3.521565926394758
+      },
+      {
+       "al": "2026-07-21",
+       "dal": "2026-07-21",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 3.7029414176626556
+      },
+      {
+       "al": "2026-08-01",
+       "dal": "2026-08-01",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 4.111064809569441
+      },
+      {
+       "al": "2026-08-29",
+       "dal": "2026-08-29",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 4.032637948096241
+      }
+     ],
+     "ortofrutta": [
+      {
+       "al": "2026-02-15",
+       "dal": "2026-02-15",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.38993981824766
+      },
+      {
+       "al": "2026-06-14",
+       "dal": "2026-06-14",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.465177575127939
+      },
+      {
+       "al": "2026-06-16",
+       "dal": "2026-06-16",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.1034687859428365
+      },
+      {
+       "al": "2026-07-29",
+       "dal": "2026-07-29",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.156494683654972
+      },
+      {
+       "al": "2026-08-18",
+       "dal": "2026-08-18",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.261366336710803
+      },
+      {
+       "al": "2026-08-27",
+       "dal": "2026-08-27",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.292851932895697
+      },
+      {
+       "al": "2026-08-31",
+       "dal": "2026-08-30",
+       "giorni": 2,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.021170619539287
+      }
+     ],
+     "panetteria": [
+      {
+       "al": "2025-09-04",
+       "dal": "2025-09-04",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.961837296176467
+      },
+      {
+       "al": "2025-09-08",
+       "dal": "2025-09-08",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.765961742290417
+      },
+      {
+       "al": "2025-09-22",
+       "dal": "2025-09-22",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.386029382521617
+      },
+      {
+       "al": "2025-10-09",
+       "dal": "2025-10-08",
+       "giorni": 2,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.120546727220425
+      },
+      {
+       "al": "2025-10-12",
+       "dal": "2025-10-12",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.08355091383812
+      },
+      {
+       "al": "2025-10-15",
+       "dal": "2025-10-15",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.182298372453864
+      },
+      {
+       "al": "2025-11-22",
+       "dal": "2025-11-22",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.59199751448037
+      },
+      {
+       "al": "2025-12-01",
+       "dal": "2025-11-30",
+       "giorni": 2,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.468591252632883
+      },
+      {
+       "al": "2025-12-22",
+       "dal": "2025-12-22",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.245450239139405
+      },
+      {
+       "al": "2026-02-03",
+       "dal": "2026-02-03",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.020824400783543
+      },
+      {
+       "al": "2026-02-05",
+       "dal": "2026-02-05",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.490556933440132
+      },
+      {
+       "al": "2026-02-08",
+       "dal": "2026-02-08",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.22774510031851
+      },
+      {
+       "al": "2026-02-11",
+       "dal": "2026-02-11",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.19679571551763
+      },
+      {
+       "al": "2026-02-22",
+       "dal": "2026-02-22",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.528492200744571
+      },
+      {
+       "al": "2026-03-07",
+       "dal": "2026-03-07",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.206278262422336
+      },
+      {
+       "al": "2026-03-11",
+       "dal": "2026-03-11",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.96853455895351
+      },
+      {
+       "al": "2026-03-17",
+       "dal": "2026-03-17",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.002025149531388
+      },
+      {
+       "al": "2026-04-02",
+       "dal": "2026-04-02",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.329887917490435
+      },
+      {
+       "al": "2026-04-13",
+       "dal": "2026-04-13",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.248190471757395
+      },
+      {
+       "al": "2026-04-19",
+       "dal": "2026-04-19",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.537061372122977
+      },
+      {
+       "al": "2026-04-30",
+       "dal": "2026-04-30",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.605851979345955
+      },
+      {
+       "al": "2026-05-02",
+       "dal": "2026-05-02",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.904860310320025
+      },
+      {
+       "al": "2026-05-10",
+       "dal": "2026-05-10",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 10.843726976965556
+      },
+      {
+       "al": "2026-05-16",
+       "dal": "2026-05-16",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.09759911691657
+      },
+      {
+       "al": "2026-05-20",
+       "dal": "2026-05-19",
+       "giorni": 2,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.29974123818409
+      },
+      {
+       "al": "2026-05-29",
+       "dal": "2026-05-29",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 8.290479934867474
+      },
+      {
+       "al": "2026-06-28",
+       "dal": "2026-06-28",
+       "giorni": 1,
+       "soglia": 8.0,
+       "tasso_ultimo_giorno": 9.5120295474681
+      }
+     ]
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [
+      {
+       "doppio_normale": 4.0,
+       "giorno": "2026-05-03",
+       "tasso": 4.200257504481306
+      },
+      {
+       "doppio_normale": 4.0,
+       "giorno": "2026-08-01",
+       "tasso": 4.111064809569441
+      },
+      {
+       "doppio_normale": 4.0,
+       "giorno": "2026-08-29",
+       "tasso": 4.032637948096241
+      }
+     ],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-09-07",
+      "lunedi": "2025-09-01",
+      "tasso_assenze": 4.100638377769433
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-09-14",
+      "lunedi": "2025-09-08",
+      "tasso_assenze": 4.5521617234764635
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-09-21",
+      "lunedi": "2025-09-15",
+      "tasso_assenze": 5.071220821836081
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-09-28",
+      "lunedi": "2025-09-22",
+      "tasso_assenze": 5.023631651166337
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-10-05",
+      "lunedi": "2025-09-29",
+      "tasso_assenze": 4.3560894024631285
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-10-12",
+      "lunedi": "2025-10-06",
+      "tasso_assenze": 4.1529636711281075
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-10-19",
+      "lunedi": "2025-10-13",
+      "tasso_assenze": 4.9311753138708205
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-10-26",
+      "lunedi": "2025-10-20",
+      "tasso_assenze": 4.741668530530083
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-11-02",
+      "lunedi": "2025-10-27",
+      "tasso_assenze": 5.947136563876652
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-11-09",
+      "lunedi": "2025-11-03",
+      "tasso_assenze": 4.134347465923638
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-11-16",
+      "lunedi": "2025-11-10",
+      "tasso_assenze": 4.270056325163648
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-11-23",
+      "lunedi": "2025-11-17",
+      "tasso_assenze": 4.271830030889776
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-11-30",
+      "lunedi": "2025-11-24",
+      "tasso_assenze": 4.519559437903531
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2025-12-07",
+      "lunedi": "2025-12-01",
+      "tasso_assenze": 4.596757644161707
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-12-14",
+      "lunedi": "2025-12-08",
+      "tasso_assenze": 4.968432610485864
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2025-12-21",
+      "lunedi": "2025-12-15",
+      "tasso_assenze": 4.850771869639792
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 2,
+      "fine": "2025-12-28",
+      "lunedi": "2025-12-22",
+      "tasso_assenze": 4.072484501669051
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 4,
+      "fine": "2026-01-04",
+      "lunedi": "2025-12-29",
+      "tasso_assenze": 3.5201522227988233
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-01-11",
+      "lunedi": "2026-01-05",
+      "tasso_assenze": 4.612823967662677
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-01-18",
+      "lunedi": "2026-01-12",
+      "tasso_assenze": 5.266097502593154
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-01-25",
+      "lunedi": "2026-01-19",
+      "tasso_assenze": 3.8804120517388276
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-02-01",
+      "lunedi": "2026-01-26",
+      "tasso_assenze": 4.299451641103076
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-02-08",
+      "lunedi": "2026-02-02",
+      "tasso_assenze": 4.994441797681437
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-02-15",
+      "lunedi": "2026-02-09",
+      "tasso_assenze": 4.650977897916999
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-02-22",
+      "lunedi": "2026-02-16",
+      "tasso_assenze": 5.9748427672955975
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-03-01",
+      "lunedi": "2026-02-23",
+      "tasso_assenze": 4.880493446414803
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-03-08",
+      "lunedi": "2026-03-02",
+      "tasso_assenze": 5.614061671338738
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-03-15",
+      "lunedi": "2026-03-09",
+      "tasso_assenze": 4.612628750559785
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-03-22",
+      "lunedi": "2026-03-16",
+      "tasso_assenze": 4.3754250736794384
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-03-29",
+      "lunedi": "2026-03-23",
+      "tasso_assenze": 4.285714285714285
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-04-05",
+      "lunedi": "2026-03-30",
+      "tasso_assenze": 4.4117647058823515
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-04-12",
+      "lunedi": "2026-04-06",
+      "tasso_assenze": 5.456429999259643
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-04-19",
+      "lunedi": "2026-04-13",
+      "tasso_assenze": 4.959409594095941
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-04-26",
+      "lunedi": "2026-04-20",
+      "tasso_assenze": 3.6766367814359984
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-05-03",
+      "lunedi": "2026-04-27",
+      "tasso_assenze": 3.9507820028166925
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-05-10",
+      "lunedi": "2026-05-04",
+      "tasso_assenze": 4.453502415458937
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-05-17",
+      "lunedi": "2026-05-11",
+      "tasso_assenze": 5.32330827067669
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-05-24",
+      "lunedi": "2026-05-18",
+      "tasso_assenze": 4.325755903774002
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-05-31",
+      "lunedi": "2026-05-25",
+      "tasso_assenze": 5.178492728074042
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-06-07",
+      "lunedi": "2026-06-01",
+      "tasso_assenze": 5.43917677324513
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-06-14",
+      "lunedi": "2026-06-08",
+      "tasso_assenze": 3.5970149253731347
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-06-21",
+      "lunedi": "2026-06-15",
+      "tasso_assenze": 5.406763840022975
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-06-28",
+      "lunedi": "2026-06-22",
+      "tasso_assenze": 4.539787312064539
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 2,
+      "fine": "2026-07-05",
+      "lunedi": "2026-06-29",
+      "tasso_assenze": 4.484239644755041
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-07-12",
+      "lunedi": "2026-07-06",
+      "tasso_assenze": 4.507142857142857
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-07-19",
+      "lunedi": "2026-07-13",
+      "tasso_assenze": 3.9163552745041676
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-07-26",
+      "lunedi": "2026-07-20",
+      "tasso_assenze": 3.9888284159266685
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-02",
+      "lunedi": "2026-07-27",
+      "tasso_assenze": 5.187074829931974
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-09",
+      "lunedi": "2026-08-03",
+      "tasso_assenze": 5.07577405554347
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 3,
+      "fine": "2026-08-16",
+      "lunedi": "2026-08-10",
+      "tasso_assenze": 4.559829374126646
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-08-23",
+      "lunedi": "2026-08-17",
+      "tasso_assenze": 4.043771287774478
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-30",
+      "lunedi": "2026-08-24",
+      "tasso_assenze": 3.760117733627667
+     },
+     {
+      "completa": false,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-31",
+      "lunedi": "2026-08-31",
+      "tasso_assenze": 6.225014277555683
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 7272.3,
+    "fine": "2026-08-31",
+    "giorni_con_dati": 361,
+    "inizio": "2025-09-01",
+    "negozio": "NEG01",
+    "obiettivo": 10359730.0,
+    "scontrini": 398900,
+    "scontrino_medio": 25.34,
+    "scostamento_pct": -2.41,
+    "tasso_scarto": {
+     "freschi": 2.29,
+     "ortofrutta": 4.83,
+     "panetteria": 5.93
+    },
+    "vendite": 10110072.58
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": true,
+    "rotture": false,
+    "scarti": false,
+    "scarti_area_manager": true
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG01, dal 1 settembre 2025 al 31 agosto 2026:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Scarto freschi: 4,20% il 3 maggio 2026, oltre il 4,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Scarto freschi: 4,11% il 1 agosto 2026, oltre il 4,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Scarto freschi: 4,03% il 29 agosto 2026, oltre il 4,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 1 settembre 2025 al 7 settembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,10% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 8 settembre 2025 al 14 settembre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,55% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 15 settembre 2025 al 21 settembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,07% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 22 settembre 2025 al 28 settembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,02% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 29 settembre 2025 al 5 ottobre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,36% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 6 ottobre 2025 al 12 ottobre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,15% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 13 ottobre 2025 al 19 ottobre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,93% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 20 ottobre 2025 al 26 ottobre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,74% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 27 ottobre 2025 al 2 novembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,95% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 3 novembre 2025 al 9 novembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,13% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 10 novembre 2025 al 16 novembre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,27% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 17 novembre 2025 al 23 novembre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,27% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 24 novembre 2025 al 30 novembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,52% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 1 dicembre 2025 al 7 dicembre 2025: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,60% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 8 dicembre 2025 al 14 dicembre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,97% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 15 dicembre 2025 al 21 dicembre 2025: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,85% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 22 dicembre 2025 al 28 dicembre 2025: 2 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,07% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 29 dicembre 2025 al 4 gennaio 2026: 4 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 3,52% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 5 gennaio 2026 all'11 gennaio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,61% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 12 gennaio 2026 al 18 gennaio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,27% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 19 gennaio 2026 al 25 gennaio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,88% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 26 gennaio 2026 al 1 febbraio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,30% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 2 febbraio 2026 all'8 febbraio 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,99% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 9 febbraio 2026 al 15 febbraio 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,65% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 16 febbraio 2026 al 22 febbraio 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,97% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 23 febbraio 2026 al 1 marzo 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,88% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 2 marzo 2026 all'8 marzo 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,61% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 9 marzo 2026 al 15 marzo 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,61% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 16 marzo 2026 al 22 marzo 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,38% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 23 marzo 2026 al 29 marzo 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,29% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 30 marzo 2026 al 5 aprile 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,41% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 6 aprile 2026 al 12 aprile 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,46% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 13 aprile 2026 al 19 aprile 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,96% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 20 aprile 2026 al 26 aprile 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,68% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 27 aprile 2026 al 3 maggio 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,95% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 4 maggio 2026 al 10 maggio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,45% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 11 maggio 2026 al 17 maggio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,32% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 18 maggio 2026 al 24 maggio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,33% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 25 maggio 2026 al 31 maggio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,18% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 1 giugno 2026 al 7 giugno 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,44% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 8 giugno 2026 al 14 giugno 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,60% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 15 giugno 2026 al 21 giugno 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,41% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 22 giugno 2026 al 28 giugno 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,54% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 29 giugno 2026 al 5 luglio 2026: 2 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,48% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 6 luglio 2026 al 12 luglio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,51% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 13 luglio 2026 al 19 luglio 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,92% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 20 luglio 2026 al 26 luglio 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,99% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 27 luglio 2026 al 2 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,19% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 3 agosto 2026 al 9 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,08% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 10 agosto 2026 al 16 agosto 2026: 3 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 4,56% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 17 agosto 2026 al 23 agosto 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,04% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 24 agosto 2026 al 30 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,76% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana 31 agosto 2026 (non completa): 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 6,23% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG01, dal 1 settembre 2025 al 31 agosto 2026 (361 giorni con dati):\n- vendite 10.110.072,58 € contro un obiettivo di 10.359.730,00 € (scostamento -2,41%)\n- scontrini 398.900, scontrino medio 25,34 €\n- tasso di scarto per reparto: ortofrutta 4,83% (soglia 7,0%), panetteria 5,93% (soglia 8,0%), freschi 2,29% (soglia 3,5%)\n- eccedenze donate: 7272,3 kg"
+  },
+  "stato": 200
+ },
+ "tranquilla 2026-08-01 2026-08-31": {
+  "corpo": {
+   "esito": {
+    "fine": "2026-08-31",
+    "inizio": "2026-08-01",
+    "negozio": "NEG01",
+    "rotture": [],
+    "scarti": {
+     "freschi": [
+      {
+       "al": "2026-08-01",
+       "dal": "2026-08-01",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 4.111064809569441
+      },
+      {
+       "al": "2026-08-29",
+       "dal": "2026-08-29",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 4.032637948096241
+      }
+     ],
+     "ortofrutta": [
+      {
+       "al": "2026-08-18",
+       "dal": "2026-08-18",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.261366336710803
+      },
+      {
+       "al": "2026-08-27",
+       "dal": "2026-08-27",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.292851932895697
+      },
+      {
+       "al": "2026-08-31",
+       "dal": "2026-08-30",
+       "giorni": 2,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.021170619539287
+      }
+     ],
+     "panetteria": []
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [
+      {
+       "doppio_normale": 4.0,
+       "giorno": "2026-08-01",
+       "tasso": 4.111064809569441
+      },
+      {
+       "doppio_normale": 4.0,
+       "giorno": "2026-08-29",
+       "tasso": 4.032637948096241
+      }
+     ],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-02",
+      "lunedi": "2026-07-27",
+      "tasso_assenze": 5.187074829931974
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-09",
+      "lunedi": "2026-08-03",
+      "tasso_assenze": 5.07577405554347
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 3,
+      "fine": "2026-08-16",
+      "lunedi": "2026-08-10",
+      "tasso_assenze": 4.559829374126646
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 1,
+      "fine": "2026-08-23",
+      "lunedi": "2026-08-17",
+      "tasso_assenze": 4.043771287774478
+     },
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-30",
+      "lunedi": "2026-08-24",
+      "tasso_assenze": 3.760117733627667
+     },
+     {
+      "completa": false,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-31",
+      "lunedi": "2026-08-31",
+      "tasso_assenze": 6.225014277555683
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 664.8,
+    "fine": "2026-08-31",
+    "giorni_con_dati": 31,
+    "inizio": "2026-08-01",
+    "negozio": "NEG01",
+    "obiettivo": 927100.0,
+    "scontrini": 35345,
+    "scontrino_medio": 25.46,
+    "scostamento_pct": -2.94,
+    "tasso_scarto": {
+     "freschi": 2.45,
+     "ortofrutta": 5.68,
+     "panetteria": 4.9
+    },
+    "vendite": 899860.46
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": true,
+    "rotture": false,
+    "scarti": false,
+    "scarti_area_manager": true
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG01, dal 1 agosto 2026 al 31 agosto 2026:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Scarto freschi: 4,11% il 1 agosto 2026, oltre il 4,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Scarto freschi: 4,03% il 29 agosto 2026, oltre il 4,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 27 luglio 2026 al 2 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,19% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 3 agosto 2026 al 9 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 5,08% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 10 agosto 2026 al 16 agosto 2026: 3 consegne in ritardo (soglia 3 o più: SOGLIA RAGGIUNTA); assenze 4,56% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 17 agosto 2026 al 23 agosto 2026: 1 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 4,04% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana dal 24 agosto 2026 al 30 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,76% delle ore pianificate (soglia 10%: sotto soglia).\n- settimana 31 agosto 2026 (non completa): 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 6,23% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG01, dal 1 agosto 2026 al 31 agosto 2026 (31 giorni con dati):\n- vendite 899.860,46 € contro un obiettivo di 927.100,00 € (scostamento -2,94%)\n- scontrini 35.345, scontrino medio 25,46 €\n- tasso di scarto per reparto: ortofrutta 5,68% (soglia 7,0%), panetteria 4,90% (soglia 8,0%), freschi 2,45% (soglia 3,5%)\n- eccedenze donate: 664,8 kg"
+  },
+  "stato": 200
+ },
+ "tranquilla 2026-08-24 2026-08-30": {
+  "corpo": {
+   "esito": {
+    "fine": "2026-08-30",
+    "inizio": "2026-08-24",
+    "negozio": "NEG01",
+    "rotture": [],
+    "scarti": {
+     "freschi": [
+      {
+       "al": "2026-08-29",
+       "dal": "2026-08-29",
+       "giorni": 1,
+       "soglia": 3.5,
+       "tasso_ultimo_giorno": 4.032637948096241
+      }
+     ],
+     "ortofrutta": [
+      {
+       "al": "2026-08-27",
+       "dal": "2026-08-27",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.292851932895697
+      },
+      {
+       "al": "2026-08-30",
+       "dal": "2026-08-30",
+       "giorni": 1,
+       "soglia": 7.0,
+       "tasso_ultimo_giorno": 7.487485327171184
+      }
+     ],
+     "panetteria": []
+    },
+    "scarti_oltre_doppio": {
+     "freschi": [
+      {
+       "doppio_normale": 4.0,
+       "giorno": "2026-08-29",
+       "tasso": 4.032637948096241
+      }
+     ],
+     "ortofrutta": [],
+     "panetteria": []
+    },
+    "settimane": [
+     {
+      "completa": true,
+      "consegne_in_ritardo": 0,
+      "fine": "2026-08-30",
+      "lunedi": "2026-08-24",
+      "tasso_assenze": 3.760117733627667
+     }
+    ]
+   },
+   "kpi": {
+    "eccedenze_donate_kg": 160.9,
+    "fine": "2026-08-30",
+    "giorni_con_dati": 7,
+    "inizio": "2026-08-24",
+    "negozio": "NEG01",
+    "obiettivo": 207410.0,
+    "scontrini": 7762,
+    "scontrino_medio": 25.93,
+    "scostamento_pct": -2.98,
+    "tasso_scarto": {
+     "freschi": 2.72,
+     "ortofrutta": 5.6,
+     "panetteria": 4.48
+    },
+    "vendite": 201238.06
+   },
+   "regole": "Calcolo deterministico con pandas, senza modello linguistico, sui dati puliti del negozio nel periodo richiesto.\n- Tasso di scarto di un reparto = scarti del reparto / vendite del reparto × 100, giorno per giorno.\n- Scarto ortofrutta: soglia 7,0%; oltre 10,0% = doppio del valore normale.\n- Scarto panetteria: soglia 8,0%; oltre 12,0% = doppio del valore normale.\n- Scarto freschi: soglia 3,5%; oltre 4,0% = doppio del valore normale.\n- Azioni obbligatorie: scarto sopra soglia per almeno 3 giorni consecutivi.\n- Da comunicare all'Area Manager: scarto oltre il doppio del normale in un giorno, oppure sopra soglia per 7 giorni consecutivi.\n- Rotture di stock: più di 60 referenze in rottura per 2 giorni consecutivi.\n- Consegne in ritardo: 3 o più nella stessa settimana (da lunedì a domenica).\n- Assenze: ore di assenza / ore pianificate × 100 oltre il 10% nella settimana.\nKPI del periodo: vendite e obiettivo sommati; scostamento = (vendite - obiettivo) / obiettivo × 100; scontrino medio = vendite / scontrini; eccedenze donate = somma dei kg.",
+   "superate": {
+    "assenze": false,
+    "consegne": false,
+    "rotture": false,
+    "scarti": false,
+    "scarti_area_manager": true
+   },
+   "testo": "Controllo delle soglie del manuale, negozio NEG01, dal 24 agosto 2026 al 30 agosto 2026:\n- Scarto ortofrutta: soglia del 7,0% mai superata per 3 giorni consecutivi.\n- Scarto panetteria: soglia del 8,0% mai superata per 3 giorni consecutivi.\n- Scarto freschi: soglia del 3,5% mai superata per 3 giorni consecutivi.\n- Scarto freschi: 4,03% il 29 agosto 2026, oltre il 4,0% (che è il doppio del valore normale): da comunicare all'Area Manager.\n- Referenze in rottura: mai oltre 60 per 2 giorni consecutivi.\n- settimana dal 24 agosto 2026 al 30 agosto 2026: 0 consegne in ritardo (soglia 3 o più: sotto soglia); assenze 3,76% delle ore pianificate (soglia 10%: sotto soglia).",
+   "testo_kpi": "KPI del negozio NEG01, dal 24 agosto 2026 al 30 agosto 2026 (7 giorni con dati):\n- vendite 201.238,06 € contro un obiettivo di 207.410,00 € (scostamento -2,98%)\n- scontrini 7.762, scontrino medio 25,93 €\n- tasso di scarto per reparto: ortofrutta 5,60% (soglia 7,0%), panetteria 4,48% (soglia 8,0%), freschi 2,72% (soglia 3,5%)\n- eccedenze donate: 160,9 kg"
+  },
+  "stato": 200
+ }
+}
