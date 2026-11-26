@@ -226,8 +226,10 @@ già validato e pulito, più la colonna `riga` con la posizione originale delle 
 - `Database.interroga()`: l'unica funzione che esegue SQL. Aggiunge sempre il filtro `data <= ?` (vista
   `visibili`), rifiuta le query che leggono la tabella `dati`, solo parametri `?`, un cursore nuovo per
   ogni chiamata (gli endpoint girano in thread diversi).
-- `Database.integra()`: impronta della tabella (righe + somma degli hash); `database_verificato()` in
-  `app.py` la controlla a ogni richiesta e, se non torna, ricarica dal CSV.
+- `Database.integra()`: impronta della tabella (righe + somma degli hash). In `app.py`,
+  `controlla_database_dopo_analisi()` la ricontrolla alla fine di ogni `/analizza` (anche se finisce con
+  un errore): se non torna ricarica dal CSV, scrive un warning e la risposta dell'analisi viene scartata.
+  Gli strumenti fissi usano `database()`, senza controllo (limiti nel README).
 
 ### `pulizia_grafici.py`
 Pulizia dei PNG più vecchi di 24 ore in `charts/`: un giro all'avvio e poi uno ogni

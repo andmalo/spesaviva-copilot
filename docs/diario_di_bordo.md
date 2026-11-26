@@ -521,3 +521,35 @@
   dati in pandas di oggi 2,4 ms a 1× e 174 ms a 100×. A 100× l'impronta
   pesa quanto la selezione stessa: da decidere se tenerla a ogni
   richiesta o spostarla.
+
+  | Dati | Impronta | Selezione DuckDB: briefing / confronto | Oggi: copia dei dati in pandas |
+  |---|---:|---:|---:|
+  | 1× | 1,4 ms | 4,3 / 4,4 ms | 2,4 ms |
+  | 10× | 5,0 ms | 4,8 / 4,9 ms | 16,7 ms |
+  | 50× | 11,3 ms | 4,4 / 8,3 ms | 87,1 ms |
+  | 100× | 12,5 ms | 4,3 / 12,1 ms | 173,9 ms |
+
+  Con i dati di oggi (1×) una selezione su DuckDB costa un po' più della
+  copia in pandas (4,3 contro 2,4 ms): ogni query DuckDB ha un costo
+  fisso, e il vantaggio arriva da qualche decina di migliaia di righe.
+- Decisione sull'impronta della tabella DuckDB: si controlla alla fine
+  di ogni /analizza (in un blocco finally, quindi anche se l'analisi
+  finisce con un errore), non più a ogni richiesta degli strumenti
+  fissi. Motivo: il solo codice che può modificare la tabella è quello
+  scritto dal pandas agent, che gira durante /analizza; le altre
+  richieste la leggono solo con interroga(). Un controllo solo
+  all'avvio o a intervalli non proteggerebbe, perché quel codice può
+  girare in qualsiasi momento. Se l'impronta non torna: ricarica dal
+  CSV, warning con il requestId e risposta dell'analisi scartata
+  (errore 500). Costo: 1,4-12,5 ms solo sulle analisi, che durano già
+  secondi; briefing, soglie e confronto non pagano nulla.
+  Limiti (scritti anche nel README): uno strumento fisso che gira
+  insieme a un'analisi può leggere i dati alterati prima del controllo;
+  è una protezione contro modifiche accidentali, non contro un
+  attaccante determinato, che potrebbe alterare anche l'impronta di
+  riferimento in memoria (lo stesso vale per quella dei bytes di
+  pandas). La soluzione completa è eseguire il codice dell'agente in
+  un ambiente isolato, già negli sviluppi futuri.
+  Test: codice "dell'agente" simulato con exec, che arriva al modulo
+  del servizio e modifica la tabella durante /analizza: scoperto anche
+  quando l'analisi finisce con un errore, tabella di nuovo integra.

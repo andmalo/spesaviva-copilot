@@ -236,6 +236,29 @@ minuto per visitatore e tetto giornaliero di token. Il codice scritto dall'LLM g
 utente separato, senza accesso alle variabili degli altri processi. Per un uso pubblico è
 consigliata una chiave OpenAI dedicata con un limite di spesa.
 
+### Protezione dei dati dal codice scritto dall'agente
+
+Il pandas agent esegue codice Python scritto dall'LLM nello stesso processo del data agent,
+quindi in teoria potrebbe modificare i dati in memoria. Due controlli:
+
+- i dati usati dal pandas agent sono bytes con un'impronta sha256: ogni richiesta ne riceve
+  una copia nuova, e se l'impronta non torna si ricaricano dal CSV;
+- la tabella DuckDB degli strumenti fissi (briefing, soglie, confronto) ha un'impronta (righe
+  più somma degli hash di tutte le righe) che si controlla **alla fine di ogni analisi del
+  pandas agent**, anche se l'analisi finisce con un errore. Se non torna, i dati si ricaricano
+  dal CSV, nel log c'è una riga di warning con il `requestId` e la risposta di quell'analisi
+  viene scartata (errore 500 con un messaggio in italiano).
+
+Limiti da conoscere:
+
+- se un'analisi e uno strumento fisso girano nello stesso momento, lo strumento potrebbe
+  leggere i dati alterati prima che il controllo se ne accorga (una finestra di pochi secondi,
+  solo in quel caso);
+- è una protezione contro modifiche accidentali o ingenue, **non contro un attaccante
+  determinato**, che potrebbe alterare anche le impronte di riferimento in memoria. La
+  soluzione completa è far girare il codice dell'agente in un ambiente isolato, separato dal
+  servizio (tra gli sviluppi futuri).
+
 ### Il tetto giornaliero di token: dove sta il contatore
 
 Il tetto (`TETTO_TOKEN_GIORNALIERO`, predefinito 300.000 token) conta i token di

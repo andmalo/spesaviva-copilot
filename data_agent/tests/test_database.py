@@ -1,11 +1,14 @@
 """Database DuckDB in memoria (database.py): tabella uguale al DataFrame pulito, filtro su "ieri"
-obbligatorio, query con parametri, più thread insieme, impronta della tabella."""
+obbligatorio, query con parametri, più thread insieme, impronta della tabella controllata
+dopo ogni analisi del pandas agent."""
 
+import json
 import threading
 from datetime import date
 
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 import app
 from conftest import crea_database
@@ -102,21 +105,77 @@ def test_impronta_si_accorge_di_una_modifica(dati_puliti):
     db.chiudi()
 
 
-def test_tabella_alterata_ricaricata_dal_csv(caplog):
-    """Come per i bytes di pandas: se l'impronta non torna, i dati si ricaricano dal CSV."""
+@pytest.fixture
+def servizio(monkeypatch):
+    """Stato del data agent come all'avvio, con un'analisi finta al posto del pandas agent (nessuna chiamata a OpenAI)."""
     salvato = dict(app.stato)
-    try:
-        app.carica_dati_puliti()
-        originale = app.stato["database"].righe(FINE)["vendite_totali"].sum()
-        app.stato["database"]._con.execute("UPDATE dati SET vendite_totali = 0")
-        with caplog.at_level("ERROR", logger="data_agent"):
-            ricaricato = app.database_verificato()
-        assert ricaricato.integra()
-        assert ricaricato.righe(FINE)["vendite_totali"].sum() == pytest.approx(originale)
-        assert "Tabella DuckDB alterata: dati ricaricati dal CSV" in caplog.text
-    finally:
-        app.stato.clear()
-        app.stato.update(salvato)
+    app.carica_dati_puliti()
+    app.stato["scenari"] = json.loads(app.PERCORSO_SCENARI.read_text(encoding="utf-8"))
+    yield TestClient(app.app)
+    app.stato.clear()
+    app.stato.update(salvato)
+
+
+# Il codice che potrebbe scrivere l'agente: arriva al modulo del servizio e modifica la tabella
+CODICE_DELL_AGENTE = ("import sys; sys.modules['app'].stato['database']._con.execute("
+                      "'UPDATE dati SET vendite_totali = 0')")
+TOKEN_FINTI = {"totale": 10, "ingresso": 8, "cache": 0, "uscita": 2}
+ID = "11111111-2222-3333-4444-555555555555"
+
+
+def analisi_finta(modifica: bool, errore: bool = False):
+    def esegui(domanda, percorso_grafico, scenario, callbacks=None):
+        if modifica:
+            exec(CODICE_DELL_AGENTE)  # noqa: S102 - simula il codice eseguito dal pandas agent
+        if errore:
+            raise RuntimeError("analisi interrotta")
+        return "Risposta dell'analisi.", TOKEN_FINTI, None
+    return esegui
+
+
+def totale_vendite() -> float:
+    return float(app.database().righe(FINE)["vendite_totali"].sum())
+
+
+def test_modifica_dell_agente_scoperta_dopo_l_analisi(servizio, monkeypatch, caplog):
+    originale = totale_vendite()
+    monkeypatch.setattr(app, "esegui_analisi", analisi_finta(modifica=True))
+    with caplog.at_level("WARNING", logger="data_agent"):
+        r = servizio.post("/analizza", json={"domanda": "Quanto ho venduto?"}, headers={"X-Request-Id": ID})
+    # La risposta di quell'analisi non è restituita come valida
+    assert r.status_code == 500
+    assert r.json()["detail"] == app.MESSAGGIO_DATI_ALTERATI
+    # Riga di warning con il requestId della richiesta
+    avviso = [x for x in caplog.records if x.getMessage().startswith("Tabella DuckDB alterata")]
+    assert len(avviso) == 1 and avviso[0].levelname == "WARNING" and avviso[0].requestId == ID
+    # Tabella ricaricata dal CSV: di nuovo integra e con i valori originali
+    assert app.database().integra()
+    assert totale_vendite() == pytest.approx(originale)
+
+
+def test_controllo_anche_se_l_analisi_finisce_con_un_errore(servizio, monkeypatch, caplog):
+    originale = totale_vendite()
+    monkeypatch.setattr(app, "esegui_analisi", analisi_finta(modifica=True, errore=True))
+    with caplog.at_level("WARNING", logger="data_agent"):
+        r = servizio.post("/analizza", json={"domanda": "Quanto ho venduto?"})
+    assert r.status_code == 500
+    assert any(x.getMessage().startswith("Tabella DuckDB alterata") for x in caplog.records)
+    assert app.database().integra()
+    assert totale_vendite() == pytest.approx(originale)
+
+
+def test_analisi_normale_non_toccata(servizio, monkeypatch, caplog):
+    monkeypatch.setattr(app, "esegui_analisi", analisi_finta(modifica=False))
+    with caplog.at_level("WARNING", logger="data_agent"):
+        r = servizio.post("/analizza", json={"domanda": "Quanto ho venduto?"})
+    assert r.status_code == 200 and r.json()["risposta"] == "Risposta dell'analisi."
+    assert not any(x.getMessage().startswith("Tabella DuckDB alterata") for x in caplog.records)
+
+
+def test_gli_strumenti_fissi_non_ricontrollano_l_impronta(servizio, monkeypatch):
+    # L'impronta si controlla solo dopo le analisi: database() non la ricalcola
+    monkeypatch.setattr(app.Database, "integra", lambda self: pytest.fail("impronta ricontrollata"))
+    assert app.database() is app.stato["database"]
 
 
 def test_log_all_avvio_con_righe_e_tempo(dati_puliti, caplog):

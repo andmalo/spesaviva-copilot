@@ -99,6 +99,8 @@ VALORI_RISERVATI = sorted(
 )
 MESSAGGIO_BLOCCATO = ("La risposta è stata bloccata perché conteneva informazioni riservate. "
                       "Riformula la domanda sui dati del negozio.")
+MESSAGGIO_DATI_ALTERATI = ("L'analisi è stata scartata: il codice eseguito ha modificato i dati del servizio, "
+                           "che sono stati ricaricati. Riprova la domanda.")
 
 # Log strutturato (registro.py): lo stesso filtro dei segreti vale anche per ogni riga di log
 imposta_valori_riservati(VALORI_RISERVATI)
@@ -142,14 +144,26 @@ def carica_dati_puliti() -> None:
         vecchio.chiudi()
 
 
-def database_verificato() -> Database:
-    """Il database DuckDB, dopo il controllo dell'impronta della tabella (a ogni richiesta degli
-    strumenti fissi). Se non torna (tabella alterata, per esempio dal codice dell'agente) si ricarica dal CSV."""
-    database = stato.get("database")
-    if database is None or not database.integra():
-        logger.error("Tabella DuckDB alterata: dati ricaricati dal CSV")
-        carica_dati_puliti()
+def database() -> Database:
+    """Il database DuckDB degli strumenti fissi. L'impronta della tabella non si controlla qui:
+    si controlla alla fine di ogni analisi del pandas agent (controlla_database_dopo_analisi)."""
     return stato["database"]
+
+
+def controlla_database_dopo_analisi() -> bool:
+    """Controllo dell'impronta della tabella DuckDB alla fine di ogni /analizza, anche se finisce
+    con un errore: il codice scritto dal pandas agent gira nello stesso processo ed è l'unico che
+    potrebbe modificare la tabella (le richieste la leggono solo con interroga()).
+    Se l'impronta non torna, i dati si ricaricano dal CSV e si restituisce False: la risposta
+    dell'analisi va scartata. Limiti: uno strumento fisso che gira nello stesso momento di
+    un'analisi potrebbe leggere i dati alterati prima del controllo; è una protezione contro
+    modifiche accidentali, non contro un attaccante determinato (vedi README)."""
+    db = stato.get("database")
+    if db is not None and db.integra():
+        return True
+    logger.warning("Tabella DuckDB alterata durante un'analisi: dati ricaricati dal CSV, risposta scartata")
+    carica_dati_puliti()
+    return False
 
 
 def nuova_copia_dati(fino_a: date) -> pd.DataFrame:
@@ -454,11 +468,18 @@ def analizza(richiesta: Domanda, request: Request):
     nome_grafico = f"grafico_{uuid.uuid4().hex}.png"
     percorso_grafico = CARTELLA_GRAFICI / nome_grafico
 
+    dati_integri = True
     try:
         risposta, token, codice = esegui_analisi(domanda, percorso_grafico, scenario)
     except Exception as errore:
         logger.error("Analisi non riuscita: %s", type(errore).__name__)
         raise HTTPException(status_code=500, detail=messaggio_errore(errore))
+    finally:
+        # Anche se l'analisi è finita con un errore: il codice dell'agente potrebbe aver modificato la tabella
+        dati_integri = controlla_database_dopo_analisi()
+    if not dati_integri:
+        annota(dati_alterati=True)
+        raise HTTPException(status_code=500, detail=MESSAGGIO_DATI_ALTERATI)
     annota(token_ingresso=token["ingresso"], token_uscita=token["uscita"])
 
     return {
