@@ -261,12 +261,26 @@ date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_rifer
 è in `notebooks/prototipo_data_agent.ipynb`, nella radice del repository.
 
 ### `benchmark/benchmark.py`
-Benchmark della parte pandas (nessuna chiamata a OpenAI): dataset 1×, 10×, 50×, 100× ottenuti
-duplicando il CSV con negozi nuovi e le stesse date; tempo (mediana di 5 ripetizioni) e picco di
-memoria (tracemalloc) di caricamento e pulizia, validazione, copia per una richiesta, briefing,
-soglie, confronto e tasso di scarto mensile. Poi il confronto diretto con DuckDB e SQLite. Scrive
-`docs/benchmark.md`, `docs/benchmark.png` e `docs/benchmark_motori.png`.
-- `query_motori.py`: le stesse query in pandas (copia per richiesta, come `app.py`), DuckDB e SQLite
+Benchmark della parte dati (nessuna chiamata a OpenAI): dataset 1×, 10×, 50×, 100× ottenuti
+duplicando il CSV con negozi nuovi e le stesse date. Tre parti: gli endpoint veri `/briefing`,
+`/soglie` e `/confronto` "prima" (commit `76b4acf`, tutto su pandas, preso con un `git worktree`
+temporaneo) e "dopo" (codice attuale, DuckDB), con controllo che le risposte coincidano; tempo
+(mediana di 5 ripetizioni) e picco di memoria (tracemalloc) delle operazioni del codice attuale
+(caricamento e pulizia, validazione, creazione della tabella DuckDB, copia per il pandas agent,
+briefing, soglie, confronto, tasso di scarto mensile); il confronto diretto tra pandas, DuckDB e
+SQLite. Riporta anche la prova in Docker (`risultati_docker.json`). Scrive `docs/benchmark.md`,
+`docs/benchmark.png`, `docs/benchmark_endpoint.png` e `docs/benchmark_motori.png`.
+- `processo_endpoint.py`: una versione del data agent (cartella indicata) su una dimensione, in un
+  processo nuovo: carica i dati come all'avvio e chiama i tre endpoint con il TestClient; stampa tempi
+  e un'impronta delle risposte.
+- `misura_docker.py`: costruisce le immagini "prima" e "dopo" e le avvia a rotazione con 512 MB e
+  0,1 CPU: tempo fino a `/api/health` ok, `memory.peak` del contenitore dopo l'avvio e dopo alcune
+  richieste agli strumenti fissi, dimensione dell'immagine. ChromaDB già indicizzato montato nel
+  contenitore e chiave finta: nessuna chiamata a OpenAI. Scrive `risultati_docker.json`.
+- `piena_velocita.py`: `disattiva_ecoqos()` chiede a Windows di non rallentare il processo (EcoQoS, che
+  sposta i processi lunghi sui core lenti); la chiamano benchmark.py e i processi figli.
+- `query_motori.py`: le stesse query in pandas (copia per richiesta, come `app.py` prima di DuckDB e oggi
+  per il pandas agent), DuckDB e SQLite, uno al posto dell'altro
   (righe di un negozio in un periodo, confronto tra negozi, tasso di scarto mensile);
   `scrivi_database()` scrive i file dei due database; `impronta()` controlla che i risultati coincidano.
 - `processo_motore.py`: un motore su una dimensione in un processo nuovo, con le stesse librerie del data

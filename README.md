@@ -14,7 +14,8 @@ l'Area Manager.
   gli strumenti; regole fisse nel codice controllano la risposta finale.
 - **Data agent** (Python, FastAPI, `data_agent/`): un pandas agent di LangChain
   per le domande libere sui dati, più calcoli deterministici (briefing, soglie,
-  confronto tra negozi) fatti solo con pandas.
+  confronto tra negozi): le righe le seleziona DuckDB, i calcoli restano in pandas
+  (vedi [Dati: pandas e DuckDB](#dati-pandas-e-duckdb)).
 - **RAG** sul manuale operativo (ChromaDB, embedding OpenAI, `backend/rag/`).
 - **Front end** (React + Vite, `frontend/`), in italiano e in inglese, con tre
   scenari della demo (giornata tranquilla, ondata di caldo, fornitore in crisi).
@@ -61,6 +62,48 @@ manuale, azioni previste, eccedenze donate:
 ├── requirements.txt   ← dipendenze Python di produzione (le sole installate nel Docker)
 └── requirements-dev.txt ← in più, strumenti di sviluppo: pytest, Jupyter
 ```
+
+## Dati: pandas e DuckDB
+
+Il data agent tiene i dati in due forme, una accanto all'altra:
+
+- **pandas**: all'avvio legge `data/dati_negozi.csv`, lo valida e lo pulisce (`validazione.py`,
+  `pulizia.py`). I dati puliti restano in memoria come bytes con un'impronta sha256: il **pandas
+  agent** (`/analizza`, domande libere) riceve a ogni richiesta una copia nuova, tagliata a "ieri"
+  dello scenario, ed esegue su quella il codice pandas scritto dall'LLM.
+- **DuckDB** (in memoria, `data_agent/database.py`): dagli stessi dati puliti si crea all'avvio una
+  tabella. Gli **strumenti fissi** (`/briefing`, `/soglie`, `/confronto`) ne leggono solo le righe
+  che servono (negozio, periodo, sempre fino a "ieri"), invece di copiare tutti i dati a ogni
+  richiesta. Somme, rapporti, arrotondamenti e testi restano in Python, come prima.
+
+Perché non tutto su DuckDB:
+
+- il pandas agent di LangChain scrive ed esegue codice pandas, quindi ha bisogno di un DataFrame;
+- pulizia e validazione sono già scritte e testate in pandas, e si fanno una volta all'avvio;
+- le somme in virgola mobile di DuckDB non coincidono bit per bit con quelle di pandas, e su 1.728
+  somme mensili 3 cambiavano dopo l'arrotondamento al centesimo. Facendo i calcoli in pandas sulle
+  righe selezionate, le risposte restano identiche a prima (lo controllano i test di riferimento
+  in `data_agent/tests/test_riferimenti.py`).
+
+Cosa si guadagna e cosa no: **DuckDB affianca pandas, non lo sostituisce**. Il guadagno è nel
+**tempo** degli strumenti fissi, che non cresce più con la copia di tutti i dati; la **memoria**
+non scende, anzi sale un po', perché la tabella DuckDB si aggiunge ai dati in pandas. Con i dati
+di oggi (1×) DuckDB non conviene: alcuni endpoint sono un po' più lenti di prima. I numeri, prima
+e dopo, sono in [docs/benchmark.md](docs/benchmark.md) e qui sotto.
+
+Endpoint veri, prima (commit `76b4acf`, tutto su pandas) e dopo, sul PC di sviluppo; mediane,
+risposte controllate identiche a ogni dimensione:
+
+| Endpoint | 1× (dati di oggi) | 10× | 50× | 100× |
+|---|---:|---:|---:|---:|
+| `/briefing` | 93,5 → 105,1 ms (**1,12× più lento**) | 137,6 → 105,6 ms | 348,4 → 103,6 ms | 599,9 → 104,9 ms (5,72× più veloce) |
+| `/soglie` | 12,5 → 15,1 ms (**1,21× più lento**) | 54,9 → 16,1 ms | 246,7 → 14,9 ms | 485,6 → 15,0 ms (32,42× più veloce) |
+| `/confronto` | 11,7 → 12,0 ms (**1,02× più lento**) | 63,8 → 37,1 ms | 293,1 → 140,8 ms | 572,8 → 275,7 ms (2,08× più veloce) |
+
+In Docker con i limiti del piano gratuito di Render (512 MB, 0,1 CPU, dati di oggi), mediana di
+3 avvii: avvio 58 → 65 s, picco di memoria del contenitore 297 → 304 MB, immagine 325 → 349 MB,
+`/briefing` 1.705 → 2.205 ms. **Con i dati di oggi DuckDB in produzione è un piccolo costo**; serve
+quando i dati crescono. La tabella DuckDB occupa 1,3 MB a 1× e 84 MB a 100×, in più rispetto a prima.
 
 ## Avvio con due comandi (consigliato)
 
@@ -300,7 +343,9 @@ Con 0,1 CPU l'avvio è lento: in una prova circa 1 minuto e mezzo (ChromaDB 15 s
 indicizzazione 8 s, data agent 47 s, back end 9 s), di più al primo avvio di Docker. In
 produzione `avvia.mjs` aspetta fino a 5 minuti per ogni servizio (in locale 2) prima di
 considerarlo fermo. Con il comando sopra, al primo avvio il manuale si indicizza (una
-chiamata di embedding).
+chiamata di embedding). Avvio e memoria del contenitore prima e dopo DuckDB, misurati con
+`data_agent/benchmark/misura_docker.py` (senza chiamate a OpenAI), sono in
+[docs/benchmark.md](docs/benchmark.md#docker-con-i-limiti-del-piano-gratuito-di-render).
 
 ## Test
 
@@ -323,11 +368,14 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
 - `docs/diario_di_bordo.md` – problemi incontrati, decisioni e motivi
 - `docs/revisione.md` – revisione di sicurezza e correzioni
 - `docs/log.md` – impostazioni dei log (`LOG_LEVEL`, `LOG_FORMAT`), campi, messaggi, come seguire una richiesta
-- `docs/benchmark.md` – tempi e memoria della parte pandas con dataset fino a 100 volte quello attuale,
-  confronto diretto con DuckDB e SQLite sulle stesse query (con la memoria complessiva dei processi)
-  e quando avrebbe senso cambiare motore (si rigenera con
+- `docs/benchmark.md` – endpoint veri `/briefing`, `/soglie` e `/confronto` prima e dopo DuckDB
+  con dataset fino a 100 volte quello attuale, prova in Docker con i limiti di Render (avvio, picco
+  di memoria, dimensione dell'immagine), tempi e memoria delle singole operazioni e il confronto
+  diretto tra pandas, DuckDB e SQLite fatto per decidere (si rigenera con
   `.\.venv\Scripts\python.exe data_agent\benchmark\benchmark.py`, senza chiamate a OpenAI; servono
-  duckdb, in `requirements.txt`, e psutil, in `requirements-dev.txt`)
+  psutil, in `requirements-dev.txt`, e git. La prova in Docker si rifà a parte con
+  `.\.venv\Scripts\python.exe data_agent\benchmark\misura_docker.py`, con Docker acceso, prima del
+  benchmark che ne riporta i risultati)
 - `test/domande_test.md` – le 20 domande di test e i risultati
 - `test/esperimento_modelli.md` – confronto tra gpt-4.1-mini e gpt-4.1
 - `backend/riepilogo_feedback.js` – riepilogo delle valutazioni con i pollici, per strumento

@@ -37,6 +37,8 @@ def picco_mb() -> float:
 
 def main() -> None:
     motore, file_dati, ripetizioni = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3])
+    from piena_velocita import disattiva_ecoqos
+    disattiva_ecoqos()  # stessa velocità della CPU per tutti i processi (vedi piena_velocita.py)
 
     # Le stesse librerie che carica il data agent: la memoria di base è quella del servizio vero
     import matplotlib

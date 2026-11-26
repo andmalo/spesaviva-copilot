@@ -1,19 +1,21 @@
-# Benchmark delle prestazioni (parte pandas del data agent, confronto con DuckDB e SQLite)
+# Benchmark delle prestazioni (parte dati del data agent: pandas e DuckDB)
 
-Generato da `data_agent/benchmark/benchmark.py` il 22/11/2026 alle 13:18, in 3,4 minuti. Nessuna chiamata a OpenAI: si misura solo la parte dei dati.
+Generato da `data_agent/benchmark/benchmark.py` il 26/11/2026 alle 22:48, in 5,3 minuti. Nessuna chiamata a OpenAI: si misura solo la parte dei dati.
+
+**In breve.** Gli strumenti fissi (`/briefing`, `/soglie`, `/confronto`) leggono le righe da una tabella DuckDB in memoria invece di copiare tutti i dati a ogni richiesta; somme, rapporti, arrotondamenti e testi restano in Python, e le risposte sono identiche a prima. **DuckDB affianca pandas, non lo sostituisce**: il pandas agent (`/analizza`) resta su pandas e sulla sua copia dei dati, e pulizia e validazione restano in pandas. Per questo **il guadagno è nel tempo degli strumenti fissi, che non cresce più con la copia dei dati, e non nella memoria**, che anzi aumenta un po' (la tabella DuckDB si aggiunge ai dati in pandas). **Dove DuckDB non conviene:** con i dati attuali (1×) `/briefing`, `/soglie` e `/confronto` sono più lenti di prima; i numeri sono nella prima tabella. I numeri sono diversi da quelli del confronto tra motori più in basso, che misurava le alternative una al posto dell'altra (DuckDB senza pandas in memoria).
 
 ## Come sono fatti i dataset
 
 `data/dati_negozi.csv` duplicato 1, 10, 50 e 100 volte. Ogni copia ha negozi nuovi (copia 2: NEG07–NEG12, copia 3: NEG13–NEG18, ...) e le stesse date, e resta sporca come l'originale (nomi dei negozi incoerenti, tre formati di data, duplicati), così la pulizia lavora davvero. La validazione usa gli stessi controlli del data agent, con l'elenco dei negozi ammessi esteso a quelli generati.
 
-Tempo: mediana di 5 ripetizioni, fatte a rotazione su tutte le dimensioni (così un cambio di velocità della CPU durante la misura colpisce tutte le dimensioni allo stesso modo). Memoria: picco misurato con `tracemalloc` in un'esecuzione a parte (la memoria allocata durante l'operazione). Le operazioni dopo la copia lavorano sulla copia per la richiesta, come nel servizio, con lo scenario "tranquilla" (oggi 1/9/2026, NEG01; soglie sulla settimana 24–30 agosto, confronto su agosto 2026).
+Tempo: mediana di 5 ripetizioni, fatte a rotazione su tutte le dimensioni (così un cambio di velocità della CPU durante la misura colpisce tutte le dimensioni allo stesso modo). Memoria: picco misurato con `tracemalloc` in un'esecuzione a parte (la memoria allocata durante l'operazione). Come nel servizio, briefing, soglie e confronto leggono dalla tabella DuckDB e l'analisi pandas lavora sulla copia dei dati, con lo scenario "tranquilla" (oggi 1/9/2026, NEG01; soglie sulla settimana 24–30 agosto, confronto su agosto 2026).
 
-| Dimensione | Righe del CSV | Righe dopo la pulizia | Negozi | DataFrame pulito | Dati in bytes (pickle) |
-|---|---:|---:|---:|---:|---:|
-| 1× | 4.375 | 4.332 | 6 | 1,0 MB | 0,6 MB |
-| 10× | 43.750 | 43.320 | 60 | 10,2 MB | 6,2 MB |
-| 50× | 218.750 | 216.600 | 300 | 51,3 MB | 31,3 MB |
-| 100× | 437.500 | 433.200 | 600 | 102,8 MB | 62,7 MB |
+| Dimensione | Righe del CSV | Righe dopo la pulizia | Negozi | DataFrame pulito | Dati in bytes (pickle) | Tabella DuckDB |
+|---|---:|---:|---:|---:|---:|---:|
+| 1× | 4.375 | 4.332 | 6 | 1,0 MB | 0,6 MB | 1,3 MB |
+| 10× | 43.750 | 43.320 | 60 | 10,2 MB | 6,2 MB | 12,3 MB |
+| 50× | 218.750 | 216.600 | 300 | 51,3 MB | 31,3 MB | 41,8 MB |
+| 100× | 437.500 | 433.200 | 600 | 102,8 MB | 62,7 MB | 84,3 MB |
 
 ## Sistema
 
@@ -22,43 +24,92 @@ Tempo: mediana di 5 ripetizioni, fatte a rotazione su tutte le dimensioni (così
 - Memoria: 24 GB
 - Sistema operativo: Windows-11-10.0.26200-SP0
 - Alimentazione: alimentatore collegato
-- Python 3.14.7, pandas 3.0.5, numpy 2.5.3, DuckDB 2.0.0, SQLite 3.50.4
+- Limitazione della CPU di Windows (EcoQoS) per i processi del benchmark: disattivata (`piena_velocita.py`): senza, dopo le prove lunghe Windows spostava il processo sui core lenti e i tempi salivano fino a 4 volte
+- Python 3.14.7, pandas 3.0.5, numpy 2.5.3, DuckDB 2.0.1, SQLite 3.50.4
 
-## Tempo (mediana)
+## Endpoint veri: prima e dopo DuckDB
+
+Gli endpoint del data agent `/briefing`, `/soglie` e `/confronto`, chiamati con il TestClient di FastAPI (stesso codice del servizio, senza rete), scenario "tranquilla". **Prima**: il codice tutto su pandas del commit `76b4acf` (senza la libreria DuckDB), che a ogni richiesta copia tutti i dati. **Dopo**: il codice attuale, che legge le righe dalla tabella DuckDB in memoria. Ogni versione gira in un processo nuovo, 3 volte a rotazione con l'altra versione e le altre dimensioni, ognuna con 5 richieste per endpoint; mediana delle mediane (tra parentesi minimo e massimo). Il tempo comprende tutto l'endpoint (selezione, calcoli, testo; per il briefing anche il disegno del grafico). **Le risposte di prima e dopo sono state controllate: identiche** a ogni dimensione.
+
+| Endpoint | Dimensione | Prima | Dopo | Rapporto |
+|---|---|---:|---:|---|
+| `/briefing` | 1× | 93,5 ms (89,8–126,9) | 105,1 ms (99,9–129,2) | **1,12× più lento** |
+| `/briefing` | 10× | 137,6 ms (132,0–164,8) | 105,6 ms (101,7–128,8) | 1,30× più veloce |
+| `/briefing` | 50× | 348,4 ms (335,8–372,3) | 103,6 ms (102,0–128,9) | 3,36× più veloce |
+| `/briefing` | 100× | 599,9 ms (590,2–639,4) | 104,9 ms (99,5–129,7) | 5,72× più veloce |
+| `/soglie` | 1× | 12,5 ms (11,9–32,7) | 15,1 ms (13,6–24,0) | **1,21× più lento** |
+| `/soglie` | 10× | 54,9 ms (53,0–70,3) | 16,1 ms (14,0–41,1) | 3,42× più veloce |
+| `/soglie` | 50× | 246,7 ms (241,9–264,5) | 14,9 ms (13,8–42,5) | 16,58× più veloce |
+| `/soglie` | 100× | 485,6 ms (473,5–498,7) | 15,0 ms (13,9–44,4) | 32,42× più veloce |
+| `/confronto` | 1× | 11,7 ms (10,6–14,4) | 12,0 ms (10,9–32,9) | **1,02× più lento** |
+| `/confronto` | 10× | 63,8 ms (59,3–64,8) | 37,1 ms (35,5–59,0) | 1,72× più veloce |
+| `/confronto` | 50× | 293,1 ms (282,4–297,7) | 140,8 ms (136,4–216,5) | 2,08× più veloce |
+| `/confronto` | 100× | 572,8 ms (556,0–655,9) | 275,7 ms (262,9–343,2) | 2,08× più veloce |
+
+Avvio dei dati nel data agent (lettura, validazione, pulizia; dopo anche la creazione della tabella DuckDB):
+
+| Dimensione | Prima | Dopo | Differenza |
+|---|---:|---:|---:|
+| 1× | 0,05 s | 0,08 s | +0,04 s |
+| 10× | 0,25 s | 0,31 s | +0,06 s |
+| 50× | 1,20 s | 1,29 s | +0,09 s |
+| 100× | 2,34 s | 2,49 s | +0,15 s |
+
+![Tempo degli endpoint prima e dopo DuckDB, per dimensione](benchmark_endpoint.png)
+
+## Docker con i limiti del piano gratuito di Render
+
+Misurato da `data_agent/benchmark/misura_docker.py` il 26/11/2026, con i dati attuali (1×): contenitore con 512 MB di memoria e 0,1 CPU, 3 avvii per versione a rotazione (mediana). Avvio: dal `docker run` alla prima risposta `ok` di `/api/health`. Picco: il massimo di memoria del contenitore (`memory.peak` del cgroup, tutto il contenitore: ChromaDB, data agent e back end) subito dopo l'avvio e dopo 5 richieste a ciascuno degli strumenti fissi, fatte dentro il contenitore direttamente al data agent. ChromaDB già indicizzato e montato nel contenitore, chiave OpenAI finta: nessuna chiamata a OpenAI.
+
+| | Prima | Dopo | Differenza |
+|---|---:|---:|---:|
+| Avvio (fino a `/api/health` ok) | 58 s | 65 s | +6 s |
+| Memoria dopo l'avvio (picco) | 281 MB | 287 MB | +5 MB |
+| Picco di memoria dopo le richieste | 297 MB | 304 MB | +8 MB |
+| Dimensione dell'immagine | 325 MB | 349 MB | +25 MB |
+| `/briefing` con 0,1 CPU (mediana) | 1.705 ms | 2.205 ms | +500 ms |
+| `/soglie` con 0,1 CPU (mediana) | 292 ms | 304 ms | +12 ms |
+| `/confronto` con 0,1 CPU (mediana) | 207 ms | 292 ms | +85 ms |
+
+Avvio per avvio (in ordine): prima 50 s / 297 MB, 58 s / 297 MB, 66 s / 291 MB; dopo 76 s / 304 MB, 65 s / 306 MB, 65 s / 304 MB.
+
+## Operazioni del codice attuale: tempo (mediana)
 
 Mediana delle ripetizioni; tra parentesi il minimo e il massimo.
 
 | Operazione | 1× (4.375 righe) | 10× (43.750 righe) | 50× (218.750 righe) | 100× (437.500 righe) |
 |---|---:|---:|---:|---:|
-| Caricamento e pulizia | 0,040 s (0,040–0,044) | 0,243 s (0,238–0,250) | 1,192 s (1,170–1,245) | 2,351 s (2,328–2,409) |
-| Validazione | 0,003 s (0,003–0,003) | 0,013 s (0,013–0,014) | 0,069 s (0,068–0,074) | 0,140 s (0,129–0,145) |
-| Copia dei dati per una richiesta | 0,004 s (0,004–0,004) | 0,019 s (0,019–0,020) | 0,099 s (0,097–0,106) | 0,202 s (0,197–0,226) |
-| Briefing | 0,082 s (0,082–0,104) | 0,111 s (0,109–0,121) | 0,248 s (0,239–0,262) | 0,412 s (0,401–0,461) |
-| Controllo delle soglie | 0,004 s (0,004–0,004) | 0,016 s (0,016–0,020) | 0,076 s (0,071–0,081) | 0,148 s (0,144–0,154) |
-| Confronto tra negozi | 0,006 s (0,006–0,006) | 0,037 s (0,035–0,043) | 0,183 s (0,179–0,189) | 0,361 s (0,359–0,402) |
-| Tasso di scarto mensile per reparto | 0,003 s (0,003–0,003) | 0,005 s (0,005–0,006) | 0,014 s (0,014–0,015) | 0,028 s (0,027–0,031) |
+| Caricamento e pulizia | 0,040 s (0,038–0,041) | 0,232 s (0,220–0,234) | 1,083 s (1,062–1,092) | 2,149 s (2,106–2,179) |
+| Validazione | 0,003 s (0,003–0,004) | 0,014 s (0,013–0,014) | 0,063 s (0,062–0,069) | 0,123 s (0,120–0,132) |
+| Creazione della tabella DuckDB | 0,028 s (0,027–0,068) | 0,044 s (0,043–0,064) | 0,076 s (0,068–0,077) | 0,110 s (0,103–0,112) |
+| Copia dei dati per il pandas agent | 0,004 s (0,004–0,004) | 0,020 s (0,019–0,021) | 0,093 s (0,092–0,095) | 0,187 s (0,183–0,190) |
+| Briefing | 0,100 s (0,098–0,115) | 0,100 s (0,097–0,103) | 0,101 s (0,098–0,103) | 0,100 s (0,097–0,104) |
+| Controllo delle soglie | 0,007 s (0,007–0,007) | 0,007 s (0,007–0,007) | 0,007 s (0,007–0,009) | 0,007 s (0,007–0,008) |
+| Confronto tra negozi | 0,010 s (0,009–0,010) | 0,033 s (0,033–0,035) | 0,135 s (0,132–0,136) | 0,261 s (0,256–0,267) |
+| Tasso di scarto mensile per reparto | 0,003 s (0,003–0,003) | 0,005 s (0,004–0,005) | 0,015 s (0,014–0,016) | 0,027 s (0,026–0,032) |
 
-## Picco di memoria (tracemalloc)
+## Operazioni del codice attuale: picco di memoria (tracemalloc)
 
 | Operazione | 1× (4.375 righe) | 10× (43.750 righe) | 50× (218.750 righe) | 100× (437.500 righe) |
 |---|---:|---:|---:|---:|
 | Caricamento e pulizia | 2,1 MB | 20,8 MB | 103,8 MB | 207,7 MB |
 | Validazione | 0,4 MB | 3,8 MB | 21,9 MB | 43,8 MB |
-| Copia dei dati per una richiesta | 1,6 MB | 16,1 MB | 80,3 MB | 160,7 MB |
-| Briefing | 0,9 MB | 3,8 MB | 18,8 MB | 37,6 MB |
-| Controllo delle soglie | 0,4 MB | 3,8 MB | 18,8 MB | 37,6 MB |
-| Confronto tra negozi | 0,4 MB | 3,8 MB | 18,8 MB | 37,6 MB |
+| Creazione della tabella DuckDB | 0,1 MB | 0,4 MB | 1,7 MB | 3,3 MB |
+| Copia dei dati per il pandas agent | 1,6 MB | 16,1 MB | 80,3 MB | 160,7 MB |
+| Briefing | 1,5 MB | 1,5 MB | 1,5 MB | 1,5 MB |
+| Controllo delle soglie | 0,7 MB | 0,7 MB | 0,7 MB | 0,7 MB |
+| Confronto tra negozi | 0,7 MB | 1,4 MB | 6,2 MB | 12,0 MB |
 | Tasso di scarto mensile per reparto | 0,4 MB | 3,7 MB | 21,3 MB | 42,6 MB |
 
-## Per richiesta (copia dei dati + operazione)
+## Per richiesta (pandas agent: copia dei dati + operazione; strumenti fissi: solo l'operazione)
 
-| Richiesta (copia + operazione) | 1× | 10× | 50× | 100× |
+| Richiesta | 1× | 10× | 50× | 100× |
 |---|---:|---:|---:|---:|
-| Briefing | 0,09 s · 3 MB | 0,13 s · 20 MB | 0,35 s · 99 MB | 0,61 s · 198 MB |
-| Controllo delle soglie | 0,01 s · 2 MB | 0,04 s · 20 MB | 0,17 s · 99 MB | 0,35 s · 198 MB |
-| Confronto tra negozi | 0,01 s · 2 MB | 0,06 s · 20 MB | 0,28 s · 99 MB | 0,56 s · 198 MB |
-| Tasso di scarto mensile | 0,01 s · 2 MB | 0,02 s · 20 MB | 0,11 s · 102 MB | 0,23 s · 203 MB |
-| *All'avvio: caricamento, pulizia e validazione* | 0,04 s · 2 MB | 0,26 s · 21 MB | 1,26 s · 104 MB | 2,49 s · 208 MB |
+| Briefing | 0,10 s · 2 MB | 0,10 s · 2 MB | 0,10 s · 2 MB | 0,10 s · 2 MB |
+| Controllo delle soglie | 0,01 s · 1 MB | 0,01 s · 1 MB | 0,01 s · 1 MB | 0,01 s · 1 MB |
+| Confronto tra negozi | 0,01 s · 1 MB | 0,03 s · 1 MB | 0,13 s · 6 MB | 0,26 s · 12 MB |
+| Tasso di scarto mensile (pandas agent) | 0,01 s · 2 MB | 0,03 s · 20 MB | 0,11 s · 102 MB | 0,21 s · 203 MB |
+| *All'avvio: caricamento, pulizia, validazione e tabella DuckDB* | 0,07 s · 2 MB | 0,29 s · 21 MB | 1,22 s · 104 MB | 2,38 s · 208 MB |
 
 ## Grafico
 
@@ -68,10 +119,10 @@ Le linee tratteggiate sono le soglie di 1 secondo e 512 MB. Scala logaritmica su
 
 ## Confronto con DuckDB e SQLite
 
-Le stesse domande con tre motori, ognuno in un **processo Python nuovo** che carica le stesse librerie del data agent (pandas, matplotlib, LangChain, FastAPI): così la memoria del processo è quella complessiva (librerie + dati + motore), non solo quella allocata da un'operazione.
+Il confronto fatto **prima** di introdurre DuckDB, per decidere: le stesse domande con tre motori, **uno al posto dell'altro**, ognuno in un **processo Python nuovo** che carica le stesse librerie del data agent (pandas, matplotlib, LangChain, FastAPI): così la memoria del processo è quella complessiva (librerie + dati + motore), non solo quella allocata da un'operazione. Il data agent di oggi non è nessuna delle tre colonne: usa DuckDB per gli strumenti fissi **accanto** a pandas, che resta per il pandas agent (i numeri veri sono nella sezione "Endpoint veri" sopra).
 
-- **pandas (come oggi)**: all'avvio legge il CSV, lo pulisce e tiene i dati in memoria in bytes; a ogni richiesta fa una copia dei dati e poi la query (`data_agent/app.py`).
-- **DuckDB** e **SQLite**: i dati puliti si scrivono una volta in un file di database (quando cambia il CSV); all'avvio il servizio apre il file; a ogni richiesta esegue solo la query. SQLite ha un indice su (negozio, data); DuckDB legge per colonne e non ne ha bisogno.
+- **pandas (copia a ogni richiesta)**: all'avvio legge il CSV, lo pulisce e tiene i dati in memoria in bytes; a ogni richiesta fa una copia dei dati e poi la query (come il data agent prima di DuckDB, e come oggi il pandas agent di `/analizza`).
+- **DuckDB** e **SQLite**: i dati puliti si scrivono una volta in un file di database (quando cambia il CSV); all'avvio il servizio apre il file; a ogni richiesta esegue solo la query. SQLite ha un indice su (negozio, data); DuckDB legge per colonne e non ne ha bisogno. Senza pandas in memoria: per questo qui DuckDB risparmia anche memoria, cosa che nel data agent (dove affianca pandas) non succede.
 
 Query (`data_agent/benchmark/query_motori.py`), l'accesso ai dati che pesa a ogni richiesta: righe di NEG01 dal 3 al 31 agosto 2026 (la finestra che usano briefing e controllo soglie), tassi di scarto per reparto di ogni negozio ad agosto 2026 (confronto tra negozi), tasso di scarto mensile per reparto. La logica Python che viene dopo (soglie del manuale, giorni consecutivi, testi) sarebbe uguale con qualsiasi motore: il suo costo è nelle tabelle sopra. **I risultati dei tre motori sono stati controllati: coincidono** per ogni query e ogni dimensione (altrimenti il benchmark si ferma).
 
@@ -81,15 +132,15 @@ Tempo: ogni motore gira in 3 processi nuovi, a rotazione con gli altri motori e 
 
 | Query | Motore | 1× | 10× | 50× | 100× |
 |---|---|---:|---:|---:|---:|
-| Righe di un negozio in 4 settimane | pandas (come oggi) | 0,004 s (0,004–0,005) | 0,030 s (0,028–0,034) | 0,162 s (0,153–0,217) | 0,312 s (0,299–0,407) |
-| Righe di un negozio in 4 settimane | DuckDB | 0,002 s (0,001–0,003) | 0,002 s (0,002–0,004) | 0,002 s (0,002–0,006) | 0,003 s (0,003–0,007) |
-| Righe di un negozio in 4 settimane | SQLite | 0,001 s (0,001–0,001) | 0,001 s (0,001–0,002) | 0,001 s (0,001–0,002) | 0,001 s (0,001–0,002) |
-| Confronto tra negozi su un mese | pandas (come oggi) | 0,006 s (0,006–0,008) | 0,031 s (0,029–0,035) | 0,154 s (0,149–0,198) | 0,296 s (0,280–0,389) |
-| Confronto tra negozi su un mese | DuckDB | 0,003 s (0,002–0,007) | 0,003 s (0,003–0,008) | 0,004 s (0,003–0,007) | 0,005 s (0,004–0,011) |
-| Confronto tra negozi su un mese | SQLite | 0,001 s (0,000–0,001) | 0,004 s (0,003–0,005) | 0,018 s (0,016–0,020) | 0,038 s (0,034–0,061) |
-| Tasso di scarto mensile per reparto | pandas (come oggi) | 0,006 s (0,006–0,008) | 0,030 s (0,029–0,034) | 0,148 s (0,145–0,203) | 0,291 s (0,276–0,446) |
-| Tasso di scarto mensile per reparto | DuckDB | 0,003 s (0,003–0,004) | 0,005 s (0,005–0,011) | 0,012 s (0,011–0,015) | 0,014 s (0,012–0,022) |
-| Tasso di scarto mensile per reparto | SQLite | 0,002 s (0,002–0,003) | 0,031 s (0,027–0,034) | 0,143 s (0,136–0,154) | 0,349 s (0,324–0,390) |
+| Righe di un negozio in 4 settimane | pandas (copia a ogni richiesta) | 0,004 s (0,004–0,004) | 0,028 s (0,026–0,029) | 0,137 s (0,133–0,144) | 0,274 s (0,272–0,283) |
+| Righe di un negozio in 4 settimane | DuckDB | 0,001 s (0,001–0,003) | 0,002 s (0,001–0,004) | 0,002 s (0,002–0,005) | 0,002 s (0,002–0,006) |
+| Righe di un negozio in 4 settimane | SQLite | 0,001 s (0,001–0,002) | 0,001 s (0,001–0,002) | 0,001 s (0,001–0,002) | 0,001 s (0,001–0,002) |
+| Confronto tra negozi su un mese | pandas (copia a ogni richiesta) | 0,006 s (0,005–0,006) | 0,028 s (0,027–0,029) | 0,129 s (0,126–0,136) | 0,261 s (0,255–0,282) |
+| Confronto tra negozi su un mese | DuckDB | 0,002 s (0,002–0,006) | 0,003 s (0,002–0,006) | 0,003 s (0,003–0,006) | 0,003 s (0,003–0,007) |
+| Confronto tra negozi su un mese | SQLite | 0,001 s (0,000–0,001) | 0,003 s (0,003–0,008) | 0,016 s (0,016–0,019) | 0,033 s (0,031–0,035) |
+| Tasso di scarto mensile per reparto | pandas (copia a ogni richiesta) | 0,006 s (0,005–0,007) | 0,027 s (0,026–0,029) | 0,126 s (0,121–0,130) | 0,252 s (0,248–0,259) |
+| Tasso di scarto mensile per reparto | DuckDB | 0,002 s (0,002–0,003) | 0,005 s (0,005–0,006) | 0,011 s (0,010–0,012) | 0,011 s (0,010–0,018) |
+| Tasso di scarto mensile per reparto | SQLite | 0,002 s (0,002–0,004) | 0,029 s (0,027–0,031) | 0,133 s (0,132–0,144) | 0,304 s (0,298–0,321) |
 
 ### Memoria complessiva del processo
 
@@ -97,51 +148,64 @@ Dopo gli import (librerie del data agent) / dopo l'avvio (dati pronti) / **picco
 
 | Motore | 1× | 10× | 50× | 100× |
 |---|---:|---:|---:|---:|
-| pandas (come oggi) | 193 / 198 / **199** MB | 193 / 206 / **220** MB | 192 / 232 / **316** MB | 193 / 265 / **435** MB |
-| DuckDB | 197 / 220 / **231** MB | 197 / 220 / **234** MB | 197 / 220 / **240** MB | 197 / 220 / **246** MB |
-| SQLite | 192 / 193 / **195** MB | 192 / 192 / **198** MB | 192 / 192 / **198** MB | 193 / 193 / **199** MB |
+| pandas (copia a ogni richiesta) | 192 / 197 / **199** MB | 192 / 204 / **220** MB | 192 / 234 / **316** MB | 193 / 266 / **437** MB |
+| DuckDB | 197 / 221 / **231** MB | 197 / 220 / **232** MB | 197 / 221 / **240** MB | 197 / 221 / **244** MB |
+| SQLite | 193 / 193 / **195** MB | 193 / 193 / **199** MB | 192 / 193 / **198** MB | 192 / 192 / **199** MB |
 
 ### Avvio del servizio e preparazione dei dati
 
 | | 1× | 10× | 50× | 100× |
 |---|---:|---:|---:|---:|
-| Avvio, pandas (come oggi) | 0,05 s | 0,26 s | 1,35 s | 2,63 s |
+| Avvio, pandas (copia a ogni richiesta) | 0,04 s | 0,24 s | 1,13 s | 2,24 s |
 | Avvio, DuckDB | 0,03 s | 0,03 s | 0,03 s | 0,03 s |
 | Avvio, SQLite | 0,00 s | 0,00 s | 0,00 s | 0,00 s |
-| Preparazione del file DuckDB (una volta) | 0,05 s · 0,5 MB | 0,09 s · 1,5 MB | 0,23 s · 6,5 MB | 0,48 s · 12,5 MB |
-| Preparazione del file SQLite (una volta) | 0,02 s · 0,8 MB | 0,16 s · 7,5 MB | 0,74 s · 37,9 MB | 1,58 s · 76,0 MB |
+| Preparazione del file DuckDB (una volta) | 0,04 s · 0,5 MB | 0,21 s · 1,5 MB | 0,23 s · 6,5 MB | 0,42 s · 12,5 MB |
+| Preparazione del file SQLite (una volta) | 0,02 s · 0,8 MB | 0,24 s · 7,5 MB | 0,78 s · 37,9 MB | 1,62 s · 76,0 MB |
 
 ![Tempo per query e memoria complessiva, pandas, DuckDB e SQLite](benchmark_motori.png)
 
-## Quando cambiare tecnologia
+## Conclusioni
 
-Soglie: **1 secondo** per una richiesta (un'attesa dell'utente) e **512 MB** di memoria (il limite del piano gratuito di Render). Una richiesta costa la copia dei dati più l'operazione, come nel servizio; caricamento, pulizia e validazione si fanno una volta sola all'avvio e non sono un'attesa dell'utente, quindi si valutano a parte.
+Soglie: **1 secondo** per una richiesta (un'attesa dell'utente) e **512 MB** di memoria (il limite del piano gratuito di Render). Come nel servizio: un'analisi del pandas agent costa la copia dei dati più l'operazione, gli strumenti fissi solo l'operazione (leggono dalla tabella DuckDB); caricamento, pulizia, validazione e creazione della tabella si fanno una volta sola all'avvio e non sono un'attesa dell'utente, quindi si valutano a parte.
 
-**Tempo per richiesta.**
-- **Briefing**: sotto 1 s fino a 100× (0,61 s).
-- **Controllo delle soglie**: sotto 1 s fino a 100× (0,35 s).
-- **Confronto tra negozi**: sotto 1 s fino a 100× (0,56 s).
-- **Tasso di scarto mensile**: sotto 1 s fino a 100× (0,23 s).
-- Il briefing ha un costo quasi fisso: 0,08 s a 1× e 0,11 s a 10× (nel briefing c'è anche il disegno del grafico); cresce con i dati solo dopo.
-- La copia dei dati per ogni richiesta cresce con le righe: da 0,004 s a 0,20 s (56 volte, per 100 volte le righe).
+**DuckDB negli strumenti fissi: cosa cambia sugli endpoint veri.**
+- 1× (4.375 righe): `/briefing` 93,5 → 105,1 ms (**1,12× più lento**); `/soglie` 12,5 → 15,1 ms (**1,21× più lento**); `/confronto` 11,7 → 12,0 ms (**1,02× più lento**).
+- 10× (43.750 righe): `/briefing` 137,6 → 105,6 ms (1,30× più veloce); `/soglie` 54,9 → 16,1 ms (3,42× più veloce); `/confronto` 63,8 → 37,1 ms (1,72× più veloce).
+- 50× (218.750 righe): `/briefing` 348,4 → 103,6 ms (3,36× più veloce); `/soglie` 246,7 → 14,9 ms (16,58× più veloce); `/confronto` 293,1 → 140,8 ms (2,08× più veloce).
+- 100× (437.500 righe): `/briefing` 599,9 → 104,9 ms (5,72× più veloce); `/soglie` 485,6 → 15,0 ms (32,42× più veloce); `/confronto` 572,8 → 275,7 ms (2,08× più veloce).
+- **Dove DuckDB non conviene:** `/briefing` a 1×; `/soglie` a 1×; `/confronto` a 1×. Con pochi dati la copia di tutti i dati costa pochi millisecondi, mentre ogni selezione DuckDB ha un costo fisso (preparazione della query, conversione del risultato in DataFrame, ripristino dei tipi delle colonne) che non scende sotto qualche millisecondo; il briefing fa più selezioni (serie giornaliera, KPI, eccedenze, totali mensili) al posto di una sola copia.
+- A 1× le differenze tra prima e dopo vanno da +0,3 a +11,6 ms per richiesta: con i dati di oggi DuckDB non dà un guadagno. Il vantaggio compare quando i dati crescono, perché il costo della copia di tutti i dati cresce con le righe e quello della selezione molto meno.
+- Con DuckDB nessun endpoint supera 1 s fino a 100×.
+- L'avvio dei dati costa di più con DuckDB (si crea anche la tabella): 0,05 → 0,08 s a 1×, 2,34 → 2,49 s a 100×. Si paga una volta, all'avvio.
+- **In Docker con i limiti di Render** (0,1 CPU, 512 MB, dati attuali 1×): avvio 58 → 65 s, picco di memoria 297 → 304 MB, immagine 325 → 349 MB, `/briefing` 1.705 → 2.205 ms, `/soglie` 292 → 304 ms e `/confronto` 207 → 292 ms. Con i dati di oggi, in produzione DuckDB è un costo in tutte le misure, anche se piccolo rispetto al limite di 512 MB.
+- DuckDB affianca pandas, non lo sostituisce: il pandas agent (`/analizza`) continua a usare la copia dei dati in pandas, quindi il processo tiene in memoria sia i dati in bytes sia la tabella DuckDB. Il guadagno è nel tempo degli strumenti fissi, non nella memoria; per questo i numeri sono diversi dal confronto tra motori più in basso, che misurava le due alternative una al posto dell'altra.
+
+**Tempo per richiesta (codice attuale).**
+- **Briefing**: sotto 1 s fino a 100× (0,10 s).
+- **Controllo delle soglie**: sotto 1 s fino a 100× (0,01 s).
+- **Confronto tra negozi**: sotto 1 s fino a 100× (0,26 s).
+- **Tasso di scarto mensile (pandas agent)**: sotto 1 s fino a 100× (0,21 s).
+- Il briefing costa 0,10 s a 1× e 0,10 s a 100× (comprende il disegno del grafico): legge da DuckDB solo le righe del negozio.
+- La copia dei dati per ogni analisi del pandas agent cresce con le righe: da 0,004 s a 0,19 s (50 volte, per 100 volte le righe). Gli strumenti fissi non la pagano più.
 
 **All'avvio.**
-- Caricamento, pulizia e validazione: 0,04 s a 1×, 0,26 s a 10×, 1,3 s a 50×, 2,5 s a 100×. Il servizio è pronto solo dopo.
+- Caricamento, pulizia, validazione e creazione della tabella DuckDB: 0,07 s a 1×, 0,29 s a 10×, 1,2 s a 50×, 2,4 s a 100×. Il servizio è pronto solo dopo. La sola tabella DuckDB: 0,028 s a 1×, 0,044 s a 10×, 0,076 s a 50×, 0,110 s a 100×.
 
 **Memoria.**
-- A 100× il picco più alto è all'avvio (208 MB, caricamento e pulizia). Durante una richiesta: dati puliti sempre in memoria in bytes (63 MB) più copia e operazione (fino a 203 MB), cioè 266 MB.
+- A 100× il picco più alto è all'avvio (208 MB, caricamento e pulizia). Durante una richiesta restano sempre in memoria i dati puliti in bytes per il pandas agent (63 MB) e la tabella DuckDB (84 MB, misurata con `duckdb_memory()`), più l'operazione (fino a 203 MB, l'analisi con la sua copia), cioè 350 MB.
+- Tabella DuckDB in memoria per dimensione: 1,3 MB a 1×, 12,3 MB a 10×, 41,8 MB a 50×, 84,3 MB a 100×. È memoria in più rispetto a prima: DuckDB affianca pandas, non lo sostituisce.
 - Nessuna di queste misure supera 512 MB fino a 100×.
-- Queste cifre (tracemalloc) non comprendono la memoria già occupata dal processo; la memoria complessiva del processo è misurata nel confronto con DuckDB e SQLite, sopra.
+- Queste cifre (tracemalloc) non comprendono la memoria già occupata dal processo, né quella che DuckDB alloca fuori da Python (per questo la tabella è misurata a parte); la memoria complessiva è misurata nel confronto tra motori e, per il contenitore intero, nella prova in Docker.
 
-**Quando passare a DuckDB o SQLite (dal confronto diretto).**
-- 1× (4.375 righe): query più lenta per richiesta pandas (come oggi) 0,006 s, DuckDB 0,003 s, SQLite 0,002 s; memoria al picco pandas (come oggi) 199 MB, DuckDB 231 MB, SQLite 195 MB.
-- 10× (43.750 righe): query più lenta per richiesta pandas (come oggi) 0,031 s, DuckDB 0,005 s, SQLite 0,031 s; memoria al picco pandas (come oggi) 220 MB, DuckDB 234 MB, SQLite 198 MB.
-- 50× (218.750 righe): query più lenta per richiesta pandas (come oggi) 0,162 s, DuckDB 0,012 s, SQLite 0,143 s; memoria al picco pandas (come oggi) 316 MB, DuckDB 240 MB, SQLite 198 MB.
-- 100× (437.500 righe): query più lenta per richiesta pandas (come oggi) 0,312 s, DuckDB 0,014 s, SQLite 0,349 s; memoria al picco pandas (come oggi) 435 MB, DuckDB 246 MB, SQLite 199 MB.
-- A 100× la query più lenta con DuckDB è 23 volte più veloce che con pandas (0,014 s contro 0,312 s), e il processo usa 189 MB in meno al picco.
-- Da 1× a 100× (100 volte le righe) la query più lenta passa con pandas (come oggi) da 0,006 a 0,312 s (51 volte), con DuckDB da 0,003 a 0,014 s (4 volte), con SQLite da 0,002 a 0,349 s (180 volte): con pandas il costo cresce con i dati, perché ogni richiesta copia tutti i dati.
-- Memoria al picco a 100×, rispetto ai 512 MB di Render: pandas (come oggi) 435 MB (85%), DuckDB 246 MB (48%), SQLite 199 MB (39%). Già le librerie del data agent, prima dei dati, occupano 193 MB.
-- Con pandas nessuna query supera 1 s e il processo resta sotto 512 MB fino a 100×: per l'accesso ai dati cambiare motore non è necessario, anche se DuckDB è più veloce.
-- Il costo di DuckDB: preparare il file quando cambia il CSV (0,5 s e 12,5 MB a 100×) e riscrivere in SQL l'accesso ai dati; la pulizia resta in pandas, fatta una volta prima di scrivere il file.
+**DuckDB o SQLite al posto di pandas (dal confronto diretto, una alternativa al posto dell'altra).**
+- 1× (4.375 righe): query più lenta per richiesta pandas (copia a ogni richiesta) 0,006 s, DuckDB 0,002 s, SQLite 0,002 s; memoria al picco pandas (copia a ogni richiesta) 199 MB, DuckDB 231 MB, SQLite 195 MB.
+- 10× (43.750 righe): query più lenta per richiesta pandas (copia a ogni richiesta) 0,028 s, DuckDB 0,005 s, SQLite 0,029 s; memoria al picco pandas (copia a ogni richiesta) 220 MB, DuckDB 232 MB, SQLite 199 MB.
+- 50× (218.750 righe): query più lenta per richiesta pandas (copia a ogni richiesta) 0,137 s, DuckDB 0,011 s, SQLite 0,133 s; memoria al picco pandas (copia a ogni richiesta) 316 MB, DuckDB 240 MB, SQLite 198 MB.
+- 100× (437.500 righe): query più lenta per richiesta pandas (copia a ogni richiesta) 0,274 s, DuckDB 0,011 s, SQLite 0,304 s; memoria al picco pandas (copia a ogni richiesta) 437 MB, DuckDB 244 MB, SQLite 199 MB.
+- A 100× la query più lenta con DuckDB è 24 volte più veloce che con pandas (0,011 s contro 0,274 s), e il processo usa 193 MB in meno al picco.
+- Da 1× a 100× (100 volte le righe) la query più lenta passa con pandas (copia a ogni richiesta) da 0,006 a 0,274 s (47 volte), con DuckDB da 0,002 a 0,011 s (5 volte), con SQLite da 0,002 a 0,304 s (175 volte): con pandas il costo cresce con i dati, perché ogni richiesta copia tutti i dati.
+- Memoria al picco a 100×, rispetto ai 512 MB di Render: pandas (copia a ogni richiesta) 437 MB (85%), DuckDB 244 MB (48%), SQLite 199 MB (39%). Già le librerie del data agent, prima dei dati, occupano 193 MB.
+- Con pandas nessuna query supera 1 s e il processo resta sotto 512 MB fino a 100×; DuckDB è più veloce, e il tempo di pandas cresce con i dati.
+- Il costo di DuckDB in questo confronto: preparare il file quando cambia il CSV (0,4 s e 12,5 MB a 100×) e riscrivere in SQL l'accesso ai dati. Nel data agent la tabella DuckDB è invece in memoria, creata all'avvio dai dati già puliti in pandas.
 
-Limiti di queste misure: i tempi sono del PC indicato sopra; il piano gratuito di Render ha 0,1 CPU e qui non è misurato. Su un portatile i tempi cambiano anche tra un'esecuzione e l'altra (frequenza della CPU, alimentazione, altri programmi): contano l'ordine di grandezza e le soglie, non il millesimo di secondo. tracemalloc conta la memoria allocata da Python e numpy durante l'operazione; la RSS del confronto tra motori è la memoria dell'intero processo.
+Limiti di queste misure: i tempi sono del PC indicato sopra; il piano gratuito di Render ha 0,1 CPU, misurato solo nella prova in Docker (con i dati attuali, 1×). Su un portatile i tempi cambiano anche tra un'esecuzione e l'altra (frequenza della CPU, alimentazione, altri programmi): contano l'ordine di grandezza e le soglie, non il millesimo di secondo. tracemalloc conta la memoria allocata da Python e numpy durante l'operazione; la RSS del confronto tra motori è la memoria dell'intero processo.

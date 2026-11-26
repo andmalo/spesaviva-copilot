@@ -594,3 +594,49 @@
   Verificato che briefing, soglie e confronto non chiamano più
   nuova_copia_dati: un test la fa fallire e chiama i tre endpoint; la
   copia di tutti i dati resta solo per /analizza (pandas agent).
+- Parte 6, misure prima e dopo. "Prima" è il commit 76b4acf (test di
+  riferimento, codice tutto su pandas, senza la libreria DuckDB), preso
+  con un git worktree temporaneo dal benchmark stesso.
+  - Endpoint veri (processo_endpoint.py): /briefing, /soglie e
+    /confronto chiamati con il TestClient, ogni versione in un processo
+    nuovo, 3 giri a rotazione tra versioni e dimensioni, 5 richieste per
+    endpoint, mediane. Le risposte di prima e dopo sono identiche a ogni
+    dimensione (il benchmark si ferma se non lo sono).
+
+    | Endpoint | 1× | 10× | 50× | 100× |
+    |---|---:|---:|---:|---:|
+    | /briefing | 93,5 → 105,1 ms (1,12× più lento) | 137,6 → 105,6 ms | 348,4 → 103,6 ms | 599,9 → 104,9 ms (5,72× più veloce) |
+    | /soglie | 12,5 → 15,1 ms (1,21× più lento) | 54,9 → 16,1 ms | 246,7 → 14,9 ms | 485,6 → 15,0 ms (32,42× più veloce) |
+    | /confronto | 11,7 → 12,0 ms (1,02× più lento) | 63,8 → 37,1 ms | 293,1 → 140,8 ms | 572,8 → 275,7 ms (2,08× più veloce) |
+
+    Con i dati di oggi (1×) DuckDB non conviene: tutti e tre gli
+    endpoint sono più lenti, da 0,3 a 11,6 ms. Ogni selezione DuckDB ha
+    un costo fisso di qualche millisecondo, la copia di 4.375 righe ne
+    costa meno, e il briefing fa più selezioni.
+  - Docker (misura_docker.py, 512 MB e 0,1 CPU, 3 avvii per versione a
+    rotazione, chroma_data già indicizzato montato e chiave finta,
+    quindi nessuna chiamata a OpenAI): avvio fino a /api/health ok 58 →
+    65 s, picco di memoria del contenitore 297 → 304 MB, immagine 325 →
+    349 MB, /briefing 1.705 → 2.205 ms. Con i dati di oggi DuckDB in
+    produzione è un piccolo costo in tutte le misure.
+  - Memoria: la tabella DuckDB (misurata con duckdb_memory()) occupa
+    1,3 MB a 1× e 84 MB a 100×, in più rispetto a prima, perché affianca
+    i dati di pandas che restano per il pandas agent. Il confronto tra
+    motori del 22/11 mostrava invece DuckDB con meno memoria: lì DuckDB
+    stava al posto di pandas, non accanto.
+  - Problema: nel primo giro completo le operazioni misurate nello
+    stesso processo erano fino a 4 volte più lente di quelle della prova
+    breve (briefing a 1× 0,31 s invece di 0,10). Causa trovata per
+    esclusione (non la memoria, non DuckDB, non il garbage collector):
+    dopo le prove lunghe Windows 11 mette il processo in EcoQoS e lo
+    sposta sui core lenti del processore ibrido; resta lento anche dopo
+    aver liberato la memoria. Ne soffriva anche il "prima" a 100×, che
+    dura decine di secondi: il guadagno di DuckDB sembrava più grande
+    (briefing prima 1,7 s invece di 0,6). Soluzione: piena_velocita.py
+    disattiva la limitazione con SetProcessInformation in benchmark.py e
+    in tutti i processi figli; il documento lo annota nel sistema. Le
+    misure in Docker non dipendono da questo (CPU del contenitore
+    limitata a 0,1, versioni a rotazione).
+  - Scelta lasciata aperta: /confronto resta il più lento a 100× (276
+    ms), perché somme e rapporti si fanno in pandas negozio per negozio.
+    In SQL sarebbe più veloce, ma cambierebbero alcuni arrotondamenti.
