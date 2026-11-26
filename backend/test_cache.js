@@ -18,7 +18,10 @@ const PORTA_BACKEND = 3121, PORTA_OPENAI = 3122, PORTA_DATA_AGENT = 3123;
 const URL = `http://127.0.0.1:${PORTA_BACKEND}`;
 const FILE_CONTATORE = path.join(os.tmpdir(), `contatore_cache_test_${process.pid}.json`);
 const FILE_FEEDBACK = path.join(os.tmpdir(), `feedback_cache_test_${process.pid}.jsonl`);
-const TETTO = 210; // token al giorno: raggiunto esattamente alla fine della sequenza qui sotto (15 per chiamata)
+const TETTO = 270; // token al giorno: raggiunto esattamente alla fine della sequenza qui sotto (15 per chiamata)
+// Lo stesso messaggio di MESSAGGIO_DATI_ALTERATI in data_agent/app.py (impronta della tabella non valida)
+const MESSAGGIO_DATI_ALTERATI = "L'analisi è stata scartata: il codice eseguito ha modificato i dati del servizio, " +
+  "che sono stati ricaricati. Riprova la domanda.";
 
 let falliti = 0;
 function verifica(descrizione, ok) {
@@ -70,6 +73,7 @@ function testUnitari() {
 // --- server con finti OpenAI e data agent ------------------------------------------------
 
 let chiamateOpenAI = 0;
+let ultimoRisultatoStrumento = null; // testo che il back end rimanda al modello dopo uno strumento
 const openaiFinto = http.createServer((req, res) => {
   let corpo = "";
   req.on("data", (d) => { corpo += d; });
@@ -78,6 +82,8 @@ const openaiFinto = http.createServer((req, res) => {
     const { messages } = JSON.parse(corpo);
     const domanda = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
     const giaUsatoStrumento = messages.some((m) => m.role === "tool");
+    const strumento = messages.filter((m) => m.role === "tool").pop();
+    if (strumento) ultimoRisultatoStrumento = strumento.content;
     let messaggio;
     if (/analisi|bloccata/.test(domanda) && !giaUsatoStrumento) {
       // Chiede al back end di usare analizza_dati (il finto data agent risponde con un errore o "bloccata")
@@ -117,6 +123,8 @@ const dataAgentFinto = http.createServer((req, res) => {
         return json(200, { risposta: "La risposta è stata bloccata perché conteneva informazioni riservate.",
           grafico: null, pulizia: null, token: 0, codice: null, bloccata_dal_filtro: true });
       }
+      // Impronta della tabella non valida dopo l'analisi (codice dell'agente che ha modificato i dati)
+      if (/alterati/.test(domanda)) return json(500, { detail: MESSAGGIO_DATI_ALTERATI });
       return json(500, { detail: "errore finto dell'analisi" });
     }
     json(404, { detail: "non trovato" });
@@ -193,6 +201,15 @@ async function testServer() {
     await chat(nuova(), "Analisi bloccata dal filtro");
     await chat(nuova(), "Analisi bloccata dal filtro");
     verifica("bloccata dal filtro: ogni volta al modello", chiamateOpenAI === c + 4);
+    c = chiamateOpenAI;
+    const alterati = await chat(nuova(), "Fai un'analisi con dati alterati");
+    const alModello = ultimoRisultatoStrumento;
+    await chat(nuova(), "Fai un'analisi con dati alterati");
+    verifica(`/analizza 500 per dati alterati: nessun crash, risposta normale (stato ${alterati.stato}, strumento ${alterati.corpo?.strumenti?.[0]?.nome})`,
+      alterati.stato === 200 && alterati.corpo?.strumenti?.[0]?.nome === "analizza_dati" && typeof alterati.corpo?.risposta === "string");
+    verifica("il modello riceve un errore chiaro dello strumento, con il messaggio del data agent",
+      alModello === `Errore: l'analisi dei dati non è riuscita (${MESSAGGIO_DATI_ALTERATI}). Avvisa lo Store Manager e non inventare numeri.`);
+    verifica("risposta con dati alterati non salvata in cache: ogni volta al modello", chiamateOpenAI === c + 4);
 
     console.log(`\nTetto giornaliero raggiunto (${TETTO} token)`);
     const nuovaDomanda = await chat(nuova(), "Una domanda mai fatta");
@@ -213,6 +230,9 @@ async function testServer() {
     verifica(`cache: true nelle righe servite dalla cache (${conCache.length}), con 0 token`,
       conCache.length === 2 && conCache.every((x) => x.token_ingresso === 0 && x.token_uscita === 0 && x.esito === "ok"));
     verifica("cache: false nelle altre", righe.filter((x) => x.cache === false).length === righe.length - 2);
+    const tutte = uscita.split(/\r?\n/).filter(Boolean).map((x) => { try { return JSON.parse(x); } catch { return {}; } });
+    verifica("nel log l'errore del data agent (stato 500) per lo strumento analizza_dati",
+      tutte.some((x) => x.msg === "il data agent ha risposto con un errore" && x.strumento === "analizza_dati" && x.stato === 500));
   } finally {
     if (process.platform === "win32") execSync(`taskkill /PID ${server.pid} /T /F`, { stdio: "ignore" });
     else server.kill();

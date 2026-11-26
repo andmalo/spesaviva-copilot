@@ -561,3 +561,11 @@
   Test di riferimento passati senza toccare i riferimenti; adattati
   solo i due test di test_briefing.py che chiamano la funzione (stessi
   valori attesi) e la chiamata nel benchmark.
+- Verifica nel back end del caso "impronta non valida": /analizza
+  risponde 500 con il messaggio dei dati alterati; l'orchestratore lo
+  tratta come errore dello strumento (nessun crash, risposta 200), il
+  modello riceve "Errore: l'analisi dei dati non è riuscita (L'analisi
+  è stata scartata...). Avvisa lo Store Manager e non inventare numeri."
+  e la risposta non va in cache. Il percorso c'era già; aggiunto un
+  caso in test_cache.js con il messaggio esatto, che controlla anche il
+  testo ricevuto dal modello e la riga di errore nel log.
