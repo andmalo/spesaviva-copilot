@@ -344,9 +344,11 @@ indicizzazione 8 s, data agent 47 s, back end 9 s), di più al primo avvio di Do
 produzione `avvia.mjs` aspetta fino a 5 minuti per ogni servizio (in locale 2) prima di
 considerarlo fermo. In produzione il back end parte per primo e apre subito la porta pubblica
 (in una prova con 0,1 CPU dopo 6 s, tutto pronto dopo 93 s): Render cerca la porta aperta solo
-per un tempo limitato, e con il back end per ultimo un deploy è fallito ("Port scan timeout
-reached"). Finché ChromaDB e data agent non sono pronti, `/api/health` risponde 503 e Render
-non manda traffico. Con il comando sopra, al primo avvio il manuale si indicizza (una
+per un tempo limitato, e così un errore nell'avvio degli altri servizi compare nel log invece di
+un generico "No open ports detected". Finché ChromaDB e data agent non sono pronti,
+`/api/health` risponde 503 e Render non manda traffico. Se il log mostra "Indicizzazione non
+riuscita (… 401 …)", la chiave `OPENAI_API_KEY` impostata su Render non è valida o è scaduta:
+il manuale si reindicizza a ogni avvio e senza una chiave valida il servizio non parte. Con il comando sopra, al primo avvio il manuale si indicizza (una
 chiamata di embedding). Avvio e memoria del contenitore prima e dopo DuckDB, misurati con
 `data_agent/benchmark/misura_docker.py` (senza chiamate a OpenAI), sono in
 [docs/benchmark.md](docs/benchmark.md#docker-con-i-limiti-del-piano-gratuito-di-render).
