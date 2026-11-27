@@ -30,6 +30,9 @@ Installazione (`npm run setup`) e avvio di tutti i servizi (`npm start`) con un
 solo comando, su Windows, macOS e Linux. Avvia i servizi in ordine, aspetta che
 ognuno sia pronto e con Ctrl+C li ferma tutti.
 - `setup()`, `start()`: i due comandi.
+- `produzione()`: avvio nel contenitore (Render). Il back end parte per primo e apre subito la porta
+  pubblica (Render la cerca solo per un tempo limitato), poi ChromaDB, l'eventuale indicizzazione e il
+  data agent; fino ad allora `/api/health` risponde 503.
 - `avvia()`, `fermaTutti()`: processi figli con prefisso nel log e arresto dell'albero dei processi.
 - `attendiPronto()`, `controllaPorteLibere()`, `leggiConfigurazione()` (controlla il `.env` senza stampare la chiave).
 

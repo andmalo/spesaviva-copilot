@@ -640,3 +640,22 @@
   - Scelta lasciata aperta: /confronto resta il più lento a 100× (276
     ms), perché somme e rapporti si fanno in pandas negozio per negozio.
     In SQL sarebbe più veloce, ma cambierebbero alcuni arrotondamenti.
+
+## 2026-11-27 – Deploy su Render: porta pubblica aperta subito
+- Problema: dopo il push del lavoro su DuckDB il deploy su Render non
+  partiva: "Port scan timeout reached, no open ports detected on
+  0.0.0.0. Detected open ports on localhost". In produzione il back
+  end, l'unico servizio sulla porta pubblica, partiva per ultimo, dopo
+  ChromaDB e il data agent; con 0,1 CPU l'avvio dura più di un minuto
+  (in Docker 58 s prima di DuckDB, 65 s dopo) e Render smette di
+  cercare la porta prima. I 7 secondi di DuckDB hanno probabilmente
+  superato un margine che era già minimo.
+- Soluzione (scelta insieme): in avvia.mjs, solo in produzione, il back
+  end parte per primo; poi ChromaDB, l'eventuale indicizzazione e il
+  data agent. Finché non sono pronti /api/health risponde 503 e Render
+  (healthCheckPath in render.yaml) non manda traffico. Nessuna risposta
+  dell'app cambia.
+- Prova in Docker con 512 MB e 0,1 CPU, chiave finta e ChromaDB già
+  indicizzato: porta aperta dopo 6 s (/api/health 503), tutto pronto
+  dopo 93 s (avvio a freddo con l'immagine appena costruita), picco di
+  memoria 308 MB.

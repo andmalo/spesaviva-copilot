@@ -234,6 +234,11 @@ async function produzione() {
     if (!process.env[variabile]) termina(`Variabile ${variabile} mancante: impostala nelle variabili d'ambiente del servizio.`)
   }
   const porte = { chroma: 8000, dataAgent: 8001 }
+  // Il back end (l'unico servizio sulla porta pubblica) parte per primo: Render cerca la porta aperta solo
+  // per un tempo limitato, e con 0,1 CPU ChromaDB e data agent impiegano più di un minuto. Finché non sono
+  // pronti, /api/health risponde 503 e Render (healthCheckPath in render.yaml) non manda traffico.
+  avvia('backend', process.execPath, ['server.js'], { cwd: path.join(CARTELLA, 'backend'), env: { MODALITA: 'produzione' } })
+  await attendiPronto('back end', `http://127.0.0.1:${process.env.PORT}/api/scenari`)
   await avviaChroma(porte)
   // Il disco del contenitore si azzera a ogni riavvio: se manca, il manuale si reindicizza (una sola chiamata di embedding)
   const collezione = await fetch(
@@ -247,8 +252,6 @@ async function produzione() {
     : {}
   avvia('data-agent', PYTHON_VENV, [path.join('data_agent', 'app.py')], { chiaveDaStdin: true, ...utente })
   await attendiPronto('data agent', `http://127.0.0.1:${porte.dataAgent}/health`)
-  avvia('backend', process.execPath, ['server.js'], { cwd: path.join(CARTELLA, 'backend'), env: { MODALITA: 'produzione' } })
-  await attendiPronto('back end', `http://127.0.0.1:${process.env.PORT}/api/scenari`)
   console.log(`\n[avvio] Tutto pronto sulla porta ${process.env.PORT}\n`)
 }
 
