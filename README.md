@@ -300,7 +300,7 @@ Limiti da conoscere:
 - è una protezione contro modifiche accidentali o ingenue, **non contro un attaccante
   determinato**, che potrebbe alterare anche le impronte di riferimento in memoria. La
   soluzione completa è far girare il codice dell'agente in un ambiente isolato, separato dal
-  servizio (tra gli sviluppi futuri).
+  servizio (tra gli [sviluppi futuri](#sviluppi-futuri)).
 
 ### Il tetto giornaliero di token: dove sta il contatore
 
@@ -379,3 +379,11 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
 - `test/domande_test.md` – le 20 domande di test e i risultati
 - `test/esperimento_modelli.md` – confronto tra gpt-4.1-mini e gpt-4.1
 - `backend/riepilogo_feedback.js` – riepilogo delle valutazioni con i pollici, per strumento
+
+## Sviluppi futuri
+
+- Codice scritto dal pandas agent eseguito in un ambiente isolato, separato dal servizio (vedi
+  [Protezione dei dati dal codice scritto dall'agente](#protezione-dei-dati-dal-codice-scritto-dallagente)).
+- Somme del confronto tra negozi in SQL (più veloce a 100×, ma con possibili differenze
+  all'ultimo centesimo): oggi DuckDB seleziona le righe e le somme restano in pandas, per avere
+  risposte identiche a prima (vedi [docs/benchmark.md](docs/benchmark.md)).
