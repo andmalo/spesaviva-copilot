@@ -664,3 +664,48 @@
 - Soluzione: nuova chiave OpenAI nelle variabili d'ambiente del servizio
   su Render. La modifica dell'ordine di avvio resta: con la porta aperta
   subito, un errore all'avvio si vede nel log per quello che è.
+
+## 2026-12-01 – Codice del pandas agent in un processo separato: analisi e test di riferimento
+- Richiesta del docente: il codice Python scritto dal pandas agent gira
+  nel processo del data agent; isolarlo in un processo con timeout e
+  limiti di risorse. Scelte: processo separato (non container, su
+  Render c'è un solo contenitore); nel processo separato va solo
+  l'esecuzione del codice, il ciclo dell'agente e la chiave OpenAI
+  restano nel data agent.
+- Analisi (parte 0):
+  - lo strumento python_repl_ast di LangChain esegue con exec tutte le
+    istruzioni tranne l'ultima (le loro stampe non arrivano all'agente,
+    finiscono nel log del servizio) e con eval l'ultima; restituisce
+    l'oggetto, che LangChain trasforma in testo con json.dumps o, se non
+    si può, con str. Per questo un booleano di numpy arriva come "True"
+    e uno di Python come "true";
+  - globals e locals sono separati: una funzione definita dal modello
+    non vede le variabili definite fuori da lei;
+  - la larghezza delle tabelle di pandas dipende dal "terminale" (con un
+    terminale di 200 colonne df.head(3) passa da 234 a 774 caratteri);
+    in produzione l'output va in una pipe e vale 80×24;
+  - costo di avvio del processo separato (import di pandas e numpy, dati
+    di 4.332 righe): 0,33 s sul PC, 3,4 s in Docker con 0,1 CPU (2,6-4,7);
+    un'esecuzione con ritorno 7 ms sul PC e 97 ms in Docker; memoria del
+    processo 65-67 MB residenti, 150 MB virtuali.
+- Decisioni prese insieme: il processo si avvia all'inizio dell'analisi,
+  in parallelo alla prima chiamata al modello; una sola analisi alla
+  volta (configurabile), le altre in coda fino a 30 s e poi 503 "servizio
+  occupato"; briefing, soglie e confronto non passano dalla coda; limiti:
+  20 s per esecuzione, 60 s di codice per analisi, 20 s di CPU, 256 MB di
+  memoria virtuale, nessuna scrittura di file, 10.000 caratteri di output
+  (con una nota in fondo quando si taglia); stampe delle istruzioni prima
+  dell'ultima scartate; PR_SET_DUMPABLE nel data agent (Linux); processo
+  separato in una cartella temporanea vuota.
+- Test (parte 1), tests/test_strumento_codice.py, senza cambiare il
+  codice: un modello finto al posto di ChatOpenAI fa eseguire a
+  esegui_analisi 31 casi (espressioni, stampe, più righe, groupby,
+  errori, una variabile definita a un passo e usata al successivo...) e
+  registra il testo ricevuto dall'agente e la definizione dello
+  strumento; riferimenti in tests/riferimenti/strumento_codice.json,
+  tutti sotto i 10.000 caratteri (il più lungo 495). Test di sicurezza
+  segnati xfail (ciclo infinito, troppa memoria, scrittura di file,
+  variabili d'ambiente, chiave, database e dati del servizio): oggi
+  falliscono tutti, come previsto. Il test "modifica del DataFrame che
+  non influisce sul servizio" passa già oggi (ogni analisi lavora su una
+  copia nuova) e non è xfail.

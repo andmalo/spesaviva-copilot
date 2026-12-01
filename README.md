@@ -358,7 +358,7 @@ chiamata di embedding). Avvio e memoria del contenitore prima e dopo DuckDB, mis
 Senza chiamate a OpenAI:
 
 ```powershell
-cd data_agent; ..\.venv\Scripts\python.exe -m pytest   # pulizia, validazione, date degli scenari, briefing, soglie, confronto, grafici, sicurezza, riferimenti degli strumenti fissi, database DuckDB
+cd data_agent; ..\.venv\Scripts\python.exe -m pytest   # pulizia, validazione, date degli scenari, briefing, soglie, confronto, grafici, sicurezza, riferimenti degli strumenti fissi, database DuckDB, strumento che esegue il codice del pandas agent
 cd backend;    npm test                                  # log, tetto di token, cache, scenari della demo e valutazioni (con un finto OpenAI)
 cd frontend;   npm run build; npm run lint
 ```

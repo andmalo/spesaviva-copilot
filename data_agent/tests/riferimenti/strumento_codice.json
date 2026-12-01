@@ -1,0 +1,213 @@
+{
+ "casi": {
+  "backtick": {
+   "codice": "```python\nlen(df)\n```",
+   "uscite": [
+    "4332"
+   ]
+  },
+  "booleano_numpy": {
+   "codice": "df['scarti_stimati'].any()",
+   "uscite": [
+    "True"
+   ]
+  },
+  "booleano_python": {
+   "codice": "bool(len(df))",
+   "uscite": [
+    "true"
+   ]
+  },
+  "colonna_nuova_tra_due_passi": {
+   "codice": "df['margine'] = df['vendite_totali'] - df['obiettivo_vendite']\n\n# ---\n\nround(df['margine'].sum(), 2)",
+   "uscite": [
+    "",
+    "-2960009.08"
+   ]
+  },
+  "data": {
+   "codice": "df['data'].max()",
+   "uscite": [
+    "2026-08-31 00:00:00"
+   ]
+  },
+  "describe": {
+   "codice": "df[['vendite_totali', 'scarti_kg_totali']].describe().round(2)",
+   "uscite": [
+    "       vendite_totali  scarti_kg_totali\ncount         4332.00           4332.00\nmean         26229.64            108.51\nstd           6489.44             34.23\nmin          12599.43             40.20\n25%          21468.34             83.60\n50%          25269.20            102.80\n75%          30073.21            127.52\nmax          53273.87            311.30"
+   ]
+  },
+  "dizionario": {
+   "codice": "df.groupby('negozio')['vendite_totali'].sum().round(1).to_dict()",
+   "uscite": [
+    "{\"NEG01\": 20020078.1, \"NEG02\": 16938384.0, \"NEG03\": 23125016.5, \"NEG04\": 14614378.8, \"NEG05\": 19178621.2, \"NEG06\": 19750302.2}"
+   ]
+  },
+  "errore_colonna": {
+   "codice": "df['colonna_inesistente']",
+   "uscite": [
+    "KeyError: 'colonna_inesistente'"
+   ]
+  },
+  "errore_divisione": {
+   "codice": "1 / 0",
+   "uscite": [
+    "ZeroDivisionError: division by zero"
+   ]
+  },
+  "errore_nome": {
+   "codice": "variabile_inesistente + 1",
+   "uscite": [
+    "NameError: name 'variabile_inesistente' is not defined"
+   ]
+  },
+  "errore_sintassi": {
+   "codice": "df.head(",
+   "uscite": [
+    "SyntaxError: '(' was never closed (<unknown>, line 1)"
+   ]
+  },
+  "espressione_finale": {
+   "codice": "df.shape",
+   "uscite": [
+    "[4332, 21]"
+   ]
+  },
+  "funzione_e_variabile": {
+   "codice": "k = 2\ndef doppio(x):\n    return x * k\ndoppio(3)",
+   "uscite": [
+    "NameError: name 'k' is not defined"
+   ]
+  },
+  "groupby": {
+   "codice": "colonne = ['scarti_ortofrutta', 'scarti_panetteria', 'scarti_freschi']\ndf.groupby('negozio')[colonne].sum().round(2)",
+   "uscite": [
+    "         scarti_ortofrutta  scarti_panetteria  scarti_freschi\nnegozio                                                      \nNEG01            106926.19           60030.84       121937.08\nNEG02             91079.42           51457.04       102787.02\nNEG03            125900.02           70816.62       139544.15\nNEG04             79068.63           44750.95        87632.09\nNEG05            103158.82          115796.06       116351.14\nNEG06            106221.10           60951.74       117917.39"
+   ]
+  },
+  "groupby_mensile": {
+   "codice": "mese = df['data'].dt.to_period('M')\ndf[df['negozio'] == 'NEG01'].groupby(mese)['vendite_totali'].sum().tail(4)",
+   "uscite": [
+    "data\n2026-05    893149.48\n2026-06    855740.42\n2026-07    913092.47\n2026-08    899860.46\nFreq: M, Name: vendite_totali, dtype: float64"
+   ]
+  },
+  "import": {
+   "codice": "import numpy as np\nnp.round(df['vendite_totali'].mean(), 2)",
+   "uscite": [
+    "26229.64"
+   ]
+  },
+  "intero_numpy": {
+   "codice": "df['referenze_in_rottura'].sum()",
+   "uscite": [
+    "183803"
+   ]
+  },
+  "lista_di_testi": {
+   "codice": "sorted(df['negozio'].unique().tolist())",
+   "uscite": [
+    "[\"NEG01\", \"NEG02\", \"NEG03\", \"NEG04\", \"NEG05\", \"NEG06\"]"
+   ]
+  },
+  "nan": {
+   "codice": "float('nan')",
+   "uscite": [
+    "NaN"
+   ]
+  },
+  "none_esplicito": {
+   "codice": "None",
+   "uscite": [
+    ""
+   ]
+  },
+  "numero_numpy": {
+   "codice": "df['vendite_totali'].sum()",
+   "uscite": [
+    "113626780.92000002"
+   ]
+  },
+  "piu_righe": {
+   "codice": "conteggio = df['negozio'].value_counts()\nconteggio.sort_index()",
+   "uscite": [
+    "negozio\nNEG01    722\nNEG02    722\nNEG03    722\nNEG04    722\nNEG05    722\nNEG06    722\nName: count, dtype: int64"
+   ]
+  },
+  "serie_decimali": {
+   "codice": "df.groupby('negozio')['vendite_totali'].mean().round(3)",
+   "uscite": [
+    "negozio\nNEG01    27728.640\nNEG02    23460.366\nNEG03    32029.109\nNEG04    20241.522\nNEG05    26563.187\nNEG06    27354.989\nName: vendite_totali, dtype: float64"
+   ]
+  },
+  "solo_assegnazione": {
+   "codice": "x = 1",
+   "uscite": [
+    ""
+   ]
+  },
+  "stampa": {
+   "codice": "print(df['negozio'].nunique())",
+   "uscite": [
+    "6\n"
+   ]
+  },
+  "stampa_e_valore": {
+   "codice": "print('scartata')\nlen(df)",
+   "uscite": [
+    "4332"
+   ]
+  },
+  "stampe_prima_dell_ultima": {
+   "codice": "print('scartata')\nprint('mostrata')",
+   "uscite": [
+    "mostrata\n"
+   ]
+  },
+  "tabella_larga": {
+   "codice": "df.head(3)",
+   "uscite": [
+    "        data negozio  ...  scarti_stimati  settimana\n0 2024-09-01   NEG01  ...           False        NaT\n1 2024-09-01   NEG02  ...           False        NaT\n2 2024-09-01   NEG03  ...           False        NaT\n\n[3 rows x 21 columns]"
+   ]
+  },
+  "testo": {
+   "codice": "'ciao'",
+   "uscite": [
+    "ciao"
+   ]
+  },
+  "tupla": {
+   "codice": "(1, 'a')",
+   "uscite": [
+    "[1, \"a\"]"
+   ]
+  },
+  "variabile_tra_due_passi": {
+   "codice": "totale = df['vendite_totali'].sum()\n\n# ---\n\nround(totale / len(df), 2)",
+   "uscite": [
+    "",
+    "26229.64"
+   ]
+  }
+ },
+ "definizione_strumento": [
+  {
+   "function": {
+    "description": "A Python shell. Use this to execute python commands. Input should be a valid python command. When using this tool, sometimes output is abbreviated - make sure it does not look abbreviated before using it in your answer.",
+    "name": "python_repl_ast",
+    "parameters": {
+     "properties": {
+      "query": {
+       "description": "code snippet to run",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ]
+}

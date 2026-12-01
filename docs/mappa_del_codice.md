@@ -260,7 +260,7 @@ passa, ciò che la pulizia non può sistemare ferma il caricamento.
 
 ### `prompt_data_agent.txt`, `tests/`
 Prompt del pandas agent (calibrato con i test); test pytest (pulizia, validazione, log,
-date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici; `test_database.py`: tabella DuckDB uguale al DataFrame, filtro su ieri, parametri, thread, impronta). Il notebook della fase di prototipazione
+date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici; `test_database.py`: tabella DuckDB uguale al DataFrame, filtro su ieri, parametri, thread, impronta; `test_strumento_codice.py`: testo che il pandas agent riceve dallo strumento che esegue il codice, per frammenti tipici, confrontato con `tests/riferimenti/strumento_codice.json` (passando da `esegui_analisi` con un modello finto), e test di sicurezza su cosa il codice dell'agente non deve poter fare, segnati xfail finché il codice gira nel processo del servizio). Il notebook della fase di prototipazione
 è in `notebooks/prototipo_data_agent.ipynb`, nella radice del repository.
 
 ### `benchmark/benchmark.py`
