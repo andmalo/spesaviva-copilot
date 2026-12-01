@@ -189,6 +189,33 @@ def test_come_l_ho_calcolato_mostra_il_codice_dei_passi():
     assert attesi["casi"]["backtick"]["codice"] == CASI["backtick"][0]  # il codice come l'ha scritto il modello
 
 
+FILE_RICHIESTE = Path(__file__).parent / "riferimenti" / "richieste_al_modello.json"
+# Un passo con due chiamate allo strumento insieme, un passo che usa la variabile del primo, la risposta
+COPIONE = [["x = df['vendite_totali'].sum()", "df.head(3)"], ["round(x / len(df), 2)"], "Risposta finale."]
+
+
+def test_richieste_al_modello_uguali_ai_riferimenti(servizio, monkeypatch):
+    """Le richieste HTTP che il servizio manda al modello (ChatOpenAI vero, con un finto OpenAI locale):
+    prompt, definizione dello strumento, parametri e risultati dello strumento, identiche a prima."""
+    from openai_finto import FintoOpenAI
+    monkeypatch.setenv("OPENAI_MODEL", "modello-finto")
+    monkeypatch.delenv("DATA_AGENT_MODEL", raising=False)
+    with FintoOpenAI(COPIONE) as finto:
+        monkeypatch.setenv("OPENAI_BASE_URL", finto.url)
+        testo, _, codice = app.esegui_analisi("Domanda di prova", servizio / "grafico.png", app.stato["scenari"][0])[:3]
+    ottenuto = {"richieste": finto.richieste, "risposta": testo, "codice": codice}
+    if RIGENERA:
+        FILE_RICHIESTE.write_text(json.dumps(ottenuto, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                                  encoding="utf-8")
+        pytest.skip(f"riferimenti rigenerati: {FILE_RICHIESTE.name}")
+    atteso = json.loads(FILE_RICHIESTE.read_text(encoding="utf-8"))
+    assert len(ottenuto["richieste"]) == len(atteso["richieste"]) == 3
+    prima, prima_attesa = ottenuto["richieste"][0], atteso["richieste"][0]
+    assert prima["tools"] == prima_attesa["tools"], "definizione dello strumento diversa"
+    assert prima["messages"] == prima_attesa["messages"], "prompt diverso"
+    assert ottenuto == atteso
+
+
 # ---------------------------------------------------------------------------
 # 2. Sicurezza: cosa il codice dell'agente non deve poter fare
 # ---------------------------------------------------------------------------

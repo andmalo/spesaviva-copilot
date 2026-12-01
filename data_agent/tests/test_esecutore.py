@@ -12,6 +12,7 @@ import os
 import sys
 import threading
 import time
+from datetime import date
 
 import psutil
 import pytest
@@ -57,6 +58,42 @@ def test_stesso_testo_dello_strumento_originale(dati_puliti, nome):
     with Esecutore(dati_puliti.copy(), VELOCE) as esecutore:
         ottenuti = [esecutore.esegui(sanitize_input(codice)) for codice in CASI[nome]]
     assert ottenuti == attesi
+
+
+IMPRONTA = """import hashlib
+import pandas as pd
+{
+    "valori": hashlib.sha256(pd.util.hash_pandas_object(df, index=True).values.tobytes()).hexdigest(),
+    "tipi": {colonna: repr(tipo) for colonna, tipo in df.dtypes.items()},
+    "indice": [repr(df.index.dtype), int(df.index.min()), int(df.index.max())],
+    "mancanti": {colonna: int(n) for colonna, n in df.isna().sum().items()},
+    "booleani": {c: int(df[c].sum()) for c in df.columns if df[c].dtype == bool},
+}"""
+
+
+def test_dati_nel_processo_identici_a_quelli_del_servizio():
+    """Il DataFrame arriva al processo separato come pickle: tipi, indice e valori (date, NaN, NaT,
+    booleani, testi) devono essere identici a quelli che il servizio passa al pandas agent."""
+    import app
+    salvato = dict(app.stato)
+    try:
+        app.carica_dati_puliti()
+        df = app.nuova_copia_dati(date(2026, 8, 31))  # ieri lunedì: la settimana in corso è parziale (NaT)
+    finally:
+        if "database" in app.stato:
+            app.stato["database"].chiudi()
+        app.stato.clear()
+        app.stato.update(salvato)
+    # I dati di prova contengono davvero i casi delicati
+    assert df["settimana"].isna().any() and df["settimana"].notna().any()   # NaT e date
+    assert df["ore_assenza"].isna().any()                                     # NaN
+    assert df["scarti_stimati"].dtype == bool and df["scarti_stimati"].any()  # booleani
+    # La stessa impronta calcolata qui (strumento originale, nel processo del test) e nel processo separato
+    fuori = PythonAstREPLTool(locals={"df": df}).run(IMPRONTA)
+    with Esecutore(df, VELOCE) as esecutore:
+        dentro = json.loads(esecutore.esegui(IMPRONTA))
+    assert dentro == json.loads(json.dumps(fuori))
+    assert dentro["mancanti"]["settimana"] > 0 and dentro["tipi"]["data"] == "dtype('<M8[ns]')"
 
 
 def test_avvio_in_background_e_stato_tra_le_esecuzioni(dati_puliti):
