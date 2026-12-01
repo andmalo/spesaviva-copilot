@@ -18,8 +18,10 @@ const PORTA_BACKEND = 3121, PORTA_OPENAI = 3122, PORTA_DATA_AGENT = 3123;
 const URL = `http://127.0.0.1:${PORTA_BACKEND}`;
 const FILE_CONTATORE = path.join(os.tmpdir(), `contatore_cache_test_${process.pid}.json`);
 const FILE_FEEDBACK = path.join(os.tmpdir(), `feedback_cache_test_${process.pid}.jsonl`);
-const TETTO = 270; // token al giorno: raggiunto esattamente alla fine della sequenza qui sotto (15 per chiamata)
+const TETTO = 390; // token al giorno: raggiunto esattamente alla fine della sequenza qui sotto (15 per chiamata)
 // Lo stesso messaggio di MESSAGGIO_DATI_ALTERATI in data_agent/app.py (impronta della tabella non valida)
+// Lo stesso messaggio di MESSAGGIO_OCCUPATO in data_agent/app.py (un'altra analisi in corso, attesa in coda finita)
+const MESSAGGIO_OCCUPATO = "Il servizio sta già facendo un'altra analisi dei dati: riprova tra poco.";
 const MESSAGGIO_DATI_ALTERATI = "L'analisi è stata scartata: il codice eseguito ha modificato i dati del servizio, " +
   "che sono stati ricaricati. Riprova la domanda.";
 
@@ -125,6 +127,13 @@ const dataAgentFinto = http.createServer((req, res) => {
       }
       // Impronta della tabella non valida dopo l'analisi (codice dell'agente che ha modificato i dati)
       if (/alterati/.test(domanda)) return json(500, { detail: MESSAGGIO_DATI_ALTERATI });
+      // Codice dell'agente fermato da un limite: risposta con la nota, codice_fermato vero
+      if (/fermato/.test(domanda)) {
+        return json(200, { risposta: "Il calcolo era troppo pesante.\n\nNota: una parte del calcolo è stata interrotta.",
+          grafico: null, pulizia: null, token: 0, codice: "while True:\n    pass", bloccata_dal_filtro: false, codice_fermato: true });
+      }
+      // Un'altra analisi in corso e attesa in coda finita: 503
+      if (/occupato/.test(domanda)) return json(503, { detail: MESSAGGIO_OCCUPATO });
       return json(500, { detail: "errore finto dell'analisi" });
     }
     json(404, { detail: "non trovato" });
@@ -210,6 +219,21 @@ async function testServer() {
     verifica("il modello riceve un errore chiaro dello strumento, con il messaggio del data agent",
       alModello === `Errore: l'analisi dei dati non è riuscita (${MESSAGGIO_DATI_ALTERATI}). Avvisa lo Store Manager e non inventare numeri.`);
     verifica("risposta con dati alterati non salvata in cache: ogni volta al modello", chiamateOpenAI === c + 4);
+    c = chiamateOpenAI;
+    const fermato = await chat(nuova(), "Fai un'analisi con codice fermato");
+    await chat(nuova(), "Fai un'analisi con codice fermato");
+    verifica(`codice fermato da un limite: risposta normale (stato ${fermato.stato})`,
+      fermato.stato === 200 && fermato.corpo?.strumenti?.[0]?.nome === "analizza_dati");
+    verifica("risposta con codice fermato non salvata in cache: ogni volta al modello", chiamateOpenAI === c + 4);
+    c = chiamateOpenAI;
+    const occupato = await chat(nuova(), "Fai un'analisi a servizio occupato");
+    const occupatoAlModello = ultimoRisultatoStrumento;
+    await chat(nuova(), "Fai un'analisi a servizio occupato");
+    verifica(`/analizza 503 servizio occupato: nessun crash, risposta normale (stato ${occupato.stato})`,
+      occupato.stato === 200 && typeof occupato.corpo?.risposta === "string");
+    verifica("il modello riceve il messaggio del servizio occupato",
+      occupatoAlModello === `Errore: l'analisi dei dati non è riuscita (${MESSAGGIO_OCCUPATO}). Avvisa lo Store Manager e non inventare numeri.`);
+    verifica("risposta a servizio occupato non salvata in cache: ogni volta al modello", chiamateOpenAI === c + 4);
 
     console.log(`\nTetto giornaliero raggiunto (${TETTO} token)`);
     const nuovaDomanda = await chat(nuova(), "Una domanda mai fatta");

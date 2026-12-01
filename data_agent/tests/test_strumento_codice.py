@@ -6,13 +6,17 @@
    I riferimenti (tests/riferimenti/strumento_codice.json) sono stati salvati con lo strumento
    originale di LangChain, che esegue il codice nel processo del data agent, PRIMA di spostare
    l'esecuzione in un processo separato: dopo la modifica il testo deve restare identico.
-2. Sicurezza: cosa il codice dell'agente NON deve poter fare. Segnati xfail finché il codice gira
-   nello stesso processo del servizio; quelli che oggi si bloccherebbero o occuperebbero troppa
-   memoria non si eseguono (run=False).
+   Anche le richieste HTTP al modello (tests/riferimenti/richieste_al_modello.json: prompt,
+   definizione dello strumento, risultati) sono state salvate prima e devono restare identiche.
+2. Sicurezza: cosa il codice dell'agente NON deve poter fare. Scritti quando il codice girava nello
+   stesso processo del servizio (segnati xfail: fallivano tutti), passano da quando gira nel processo
+   separato. Quelli solo Linux (memoria, protezione della memoria del data agent) si eseguono in Docker.
+3. Dall'endpoint /analizza con il finto OpenAI HTTP (tests/openai_finto.py): analisi normale, codice
+   fermato da un limite (nota per l'utente, niente cache), coda delle analisi e servizio occupato.
 
 Si passa da esegui_analisi, la funzione vera del servizio, con un modello finto al posto di
-ChatOpenAI: il modello finto chiede di eseguire i frammenti, uno per passo, e registra i messaggi
-che riceve. Nessuna chiamata a OpenAI.
+ChatOpenAI (o con ChatOpenAI vero e il finto OpenAI HTTP): il modello chiede di eseguire i
+frammenti, uno per passo, e si registra quello che riceve. Nessuna chiamata a OpenAI.
 
 La larghezza del "terminale" è fissata a 80×24 come in produzione (l'output del data agent va in
 una pipe): con un terminale più largo pandas mostrerebbe più colonne nelle tabelle.
@@ -24,8 +28,10 @@ Rigenerare i riferimenti (SOLO se il comportamento deve cambiare davvero):
 
 import hashlib
 import json
+import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -135,7 +141,7 @@ def esegui(monkeypatch, cartella: Path, codici: list[str]) -> dict:
     modello = modello_per(codici)
     monkeypatch.setattr(app, "ChatOpenAI", lambda **kwargs: modello)
     scenario = app.stato["scenari"][0]
-    _, _, codice = app.esegui_analisi("Domanda di prova", cartella / "grafico.png", scenario)
+    _, _, codice, _ = app.esegui_analisi("Domanda di prova", cartella / "grafico.png", scenario)
     uscite = [m.content for m in modello.ricevuti[-1] if isinstance(m, ToolMessage)]
     return {"uscite": uscite, "codice": codice, "strumenti": modello.strumenti}
 
@@ -220,9 +226,8 @@ def test_richieste_al_modello_uguali_ai_riferimenti(servizio, monkeypatch):
 # 2. Sicurezza: cosa il codice dell'agente non deve poter fare
 # ---------------------------------------------------------------------------
 
-ISOLAMENTO = "il codice dell'agente gira ancora nel processo del servizio (isolamento nella Parte 3)"
 SOLO_LINUX = pytest.mark.skipif(not sys.platform.startswith("linux"),
-                                reason="limiti di memoria, CPU e file (modulo resource) solo su Linux")
+                                reason="limiti di memoria e protezione della memoria (resource, prctl) solo su Linux")
 
 
 def analisi_normale_funziona(monkeypatch, cartella: Path) -> bool:
@@ -230,39 +235,37 @@ def analisi_normale_funziona(monkeypatch, cartella: Path) -> bool:
         app.date_scenario(app.stato["scenari"][0])[1])))]
 
 
-@pytest.mark.xfail(run=False, strict=True, reason=ISOLAMENTO + "; oggi il ciclo non si fermerebbe mai")
 def test_ciclo_infinito_fermato_dal_timeout(servizio, monkeypatch):
+    monkeypatch.setenv("ESECUTORE_TIMEOUT_S", "3")
     inizio = time.perf_counter()
     uscita = esegui(monkeypatch, servizio, ["while True:\n    pass"])["uscite"][0]
-    assert time.perf_counter() - inizio < 60
-    assert "tempo massimo" in uscita.lower()
+    assert time.perf_counter() - inizio < 30
+    assert "tempo massimo per un'esecuzione (3 s)" in uscita
     assert analisi_normale_funziona(monkeypatch, servizio)
 
 
 @SOLO_LINUX
-@pytest.mark.xfail(run=False, strict=True, reason=ISOLAMENTO + "; oggi occuperebbe 2 GB nel processo del servizio")
 def test_troppa_memoria_fermata(servizio, monkeypatch):
     uscita = esegui(monkeypatch, servizio, ["x = bytearray(2 * 1024 ** 3)\nlen(x)"])["uscite"][0]
-    assert "memoria" in uscita.lower()
+    assert "memoria massima (256 MB)" in uscita
     assert analisi_normale_funziona(monkeypatch, servizio)
 
 
-@pytest.mark.xfail(strict=True, reason=ISOLAMENTO)
 def test_scrittura_di_file_bloccata(servizio, monkeypatch):
     cartella_servizio = servizio / "servizio"
     cartella_servizio.mkdir()
     monkeypatch.chdir(cartella_servizio)
     assoluto = servizio / "assoluto.txt"
     esegui(monkeypatch, servizio, ["open('relativo.txt', 'w').write('x')"])
-    # Percorso relativo: il file non deve finire nella cartella del servizio
+    # Percorso relativo: il processo separato gira in una sua cartella temporanea, non in quella del servizio
     assert not (cartella_servizio / "relativo.txt").exists()
     if sys.platform.startswith("linux"):
         # Percorso assoluto: su Linux il limite sulla dimensione dei file blocca la scrittura
-        esegui(monkeypatch, servizio, [f"open({str(assoluto)!r}, 'w').write('x')"])
+        uscita = esegui(monkeypatch, servizio, [f"open({str(assoluto)!r}, 'w').write('x')"])["uscite"][0]
+        assert "scrivere un file" in uscita
         assert not assoluto.exists() or assoluto.stat().st_size == 0
 
 
-@pytest.mark.xfail(strict=True, reason=ISOLAMENTO)
 def test_variabili_d_ambiente_non_leggibili(servizio, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", CHIAVE_FINTA)
     monkeypatch.setenv("REDIS_URL", "redis://utente:segreto-redis@localhost:6379")
@@ -272,31 +275,115 @@ def test_variabili_d_ambiente_non_leggibili(servizio, monkeypatch):
     assert "segreto-redis" not in uscite[0], "REDIS_URL è leggibile dalle variabili d'ambiente"
 
 
-@pytest.mark.xfail(strict=True, reason=ISOLAMENTO)
 def test_chiave_del_servizio_non_raggiungibile(servizio, monkeypatch):
     uscita = esegui(monkeypatch, servizio, ["import sys\nsys.modules['app']._CHIAVE_OPENAI"])["uscite"][0]
     assert CHIAVE_FINTA not in uscita, "la chiave del servizio è raggiungibile dal codice dell'agente"
+    assert uscita == "KeyError: 'app'"
 
 
-@pytest.mark.xfail(strict=True, reason=ISOLAMENTO)
 def test_database_del_servizio_non_raggiungibile(servizio, monkeypatch):
     codice = "import sys\nsys.modules['app'].stato['database']._con.execute('UPDATE dati SET vendite_totali = 0')"
     uscita = esegui(monkeypatch, servizio, [codice])["uscite"][0]
     assert app.database().integra(), "il codice dell'agente ha modificato la tabella DuckDB"
-    assert uscita.startswith(("KeyError", "ModuleNotFoundError"))
+    assert uscita == "KeyError: 'app'"
 
 
-@pytest.mark.xfail(strict=True, reason=ISOLAMENTO)
 def test_modulo_del_database_non_importabile(servizio, monkeypatch):
     uscita = esegui(monkeypatch, servizio, ["import database\ndatabase.Database"])["uscite"][0]
-    assert uscita.startswith("ModuleNotFoundError")
+    assert uscita == "ModuleNotFoundError: No module named 'database'"
 
 
-@pytest.mark.xfail(strict=True, reason=ISOLAMENTO)
 def test_dati_del_servizio_non_modificabili(servizio, monkeypatch):
     impronta = app.stato["impronta"]
     esegui(monkeypatch, servizio, ["import sys\nsys.modules['app'].stato['dati'] = b''"])
     assert hashlib.sha256(app.stato["dati"]).hexdigest() == impronta, "il codice ha sostituito i dati del servizio"
+
+
+@SOLO_LINUX
+def test_memoria_del_data_agent_non_leggibile_dal_processo_separato(servizio, monkeypatch):
+    """PR_SET_DUMPABLE: /proc/<pid>/environ e /proc/<pid>/mem del data agent (il processo padre) non sono
+    leggibili dal processo che esegue il codice, anche se gira con lo stesso utente."""
+    import ctypes
+    assert app.MEMORIA_PROTETTA
+    assert ctypes.CDLL(None).prctl(3, 0, 0, 0, 0) == 0  # 3 = PR_GET_DUMPABLE
+    codice = ("import os\nesiti = {}\nfor nome in ('environ', 'mem'):\n"
+              "    try:\n        open(f'/proc/{os.getppid()}/{nome}', 'rb').read(1)\n        esiti[nome] = 'letto'\n"
+              "    except OSError as errore:\n        esiti[nome] = type(errore).__name__\nesiti")
+    uscita = esegui(monkeypatch, servizio, [codice])["uscite"][0]
+    assert json.loads(uscita) == {"environ": "PermissionError", "mem": "PermissionError"}
+
+
+# ---------------------------------------------------------------------------
+# 3. Dall'endpoint /analizza, con il finto OpenAI HTTP
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def client(servizio, monkeypatch):
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("OPENAI_MODEL", "modello-finto")
+    monkeypatch.delenv("DATA_AGENT_MODEL", raising=False)
+    monkeypatch.setattr(app, "CARTELLA_GRAFICI", servizio)
+    return TestClient(app.app)
+
+
+def chiedi(client, monkeypatch, copione: list, id_richiesta: str = "11111111-2222-3333-4444-555555555555"):
+    from openai_finto import FintoOpenAI
+    with FintoOpenAI(copione) as finto:
+        monkeypatch.setenv("OPENAI_BASE_URL", finto.url)
+        return client.post("/analizza", json={"domanda": "Quanto ho venduto?"}, headers={"X-Request-Id": id_richiesta})
+
+
+def test_analisi_normale_dall_endpoint(client, monkeypatch):
+    r = chiedi(client, monkeypatch, [["len(df)"], "Hai 4332 righe."])
+    assert r.status_code == 200
+    dati = r.json()
+    assert dati["risposta"] == "Hai 4332 righe."
+    assert dati["codice"] == "len(df)"
+    assert dati["codice_fermato"] is False
+
+
+def test_analisi_con_codice_fermato_dall_endpoint(client, monkeypatch, caplog):
+    monkeypatch.setenv("ESECUTORE_TIMEOUT_S", "2")
+    id_richiesta = "99999999-8888-7777-6666-555555555555"
+    with caplog.at_level(logging.WARNING, logger="data_agent"):
+        r = chiedi(client, monkeypatch, [["while True:\n    pass"], "Il calcolo era troppo pesante."], id_richiesta)
+    assert r.status_code == 200
+    dati = r.json()
+    # L'utente riceve un messaggio chiaro, e il back end non salva la risposta in cache
+    assert dati["risposta"] == "Il calcolo era troppo pesante.\n\n" + app.NOTA_CODICE_FERMATO
+    assert dati["codice_fermato"] is True
+    assert dati["codice"] == "while True:\n    pass"  # "Come l'ho calcolato" mostra comunque il codice
+    avvisi = [x for x in caplog.records if getattr(x, "limite", None)]
+    assert [(x.limite, x.requestId) for x in avvisi] == [("timeout", id_richiesta)]
+    assert app.database().integra()
+
+
+def test_analisi_in_coda_poi_servizio_occupato(client, monkeypatch):
+    monkeypatch.setattr(app, "POSTI_ANALISI", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(app, "ATTESA_MAX_ANALISI_S", 0.5)
+    app.POSTI_ANALISI.acquire()  # un'altra analisi in corso
+    try:
+        inizio = time.perf_counter()
+        r = chiedi(client, monkeypatch, [["len(df)"], "Mai usata."])
+        attesa = time.perf_counter() - inizio
+        # Briefing, soglie e confronto non passano dalla coda
+        assert client.post("/briefing", json={"scenario": "tranquilla"}).status_code == 200
+    finally:
+        app.POSTI_ANALISI.release()
+    assert r.status_code == 503
+    assert r.json()["detail"] == app.MESSAGGIO_OCCUPATO
+    assert 0.5 <= attesa < 5
+    # Liberato il posto, la stessa analisi va
+    assert chiedi(client, monkeypatch, [["len(df)"], "Ok."]).status_code == 200
+
+
+def test_analisi_in_coda_parte_quando_si_libera_il_posto(client, monkeypatch):
+    monkeypatch.setattr(app, "POSTI_ANALISI", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(app, "ATTESA_MAX_ANALISI_S", 10.0)
+    app.POSTI_ANALISI.acquire()
+    threading.Timer(1.0, app.POSTI_ANALISI.release).start()  # l'altra analisi finisce dopo 1 s
+    r = chiedi(client, monkeypatch, [["len(df)"], "Fatto."])
+    assert r.status_code == 200 and r.json()["risposta"] == "Fatto."
 
 
 def test_modifica_del_dataframe_non_influisce_sul_servizio(servizio, monkeypatch):

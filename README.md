@@ -281,26 +281,63 @@ consigliata una chiave OpenAI dedicata con un limite di spesa.
 
 ### Protezione dei dati dal codice scritto dall'agente
 
-Il pandas agent esegue codice Python scritto dall'LLM nello stesso processo del data agent,
-quindi in teoria potrebbe modificare i dati in memoria. Due controlli:
+Il pandas agent fa scrivere all'LLM codice Python e lo esegue. Il ciclo dell'agente (le
+chiamate al modello, con la chiave OpenAI) resta nel data agent; **il codice gira in un
+processo separato** (`data_agent/esecutore.py` e `processo_codice.py`), uno per analisi:
 
-- i dati usati dal pandas agent sono bytes con un'impronta sha256: ogni richiesta ne riceve
-  una copia nuova, e se l'impronta non torna si ricaricano dal CSV;
-- la tabella DuckDB degli strumenti fissi (briefing, soglie, confronto) ha un'impronta (righe
-  più somma degli hash di tutte le righe) che si controlla **alla fine di ogni analisi del
-  pandas agent**, anche se l'analisi finisce con un errore. Se non torna, i dati si ricaricano
-  dal CSV, nel log c'è una riga di warning con il `requestId` e la risposta di quell'analisi
-  viene scartata (errore 500 con un messaggio in italiano).
+- il processo riceve solo una copia dei dati dell'analisi; non ha la connessione DuckDB né
+  i moduli del servizio (con `python -I` non sono importabili) e parte con un ambiente
+  svuotato, senza `OPENAI_API_KEY`, `REDIS_URL` o altre variabili del servizio;
+- gira in una cartella temporanea vuota, cancellata alla fine, e si chiude sempre: alla fine
+  dell'analisi, con un errore o appena scatta un limite (con i processi che ha avviato);
+- parte all'inizio dell'analisi, in parallelo alla prima chiamata al modello, così l'import
+  di pandas (circa 3 secondi con 0,1 CPU) si sovrappone all'attesa del modello;
+- il data agent imposta `PR_SET_DUMPABLE` (Linux): la sua memoria e le sue variabili
+  (`/proc/<pid>/mem` e `/proc/<pid>/environ`) non sono leggibili da altri processi dello
+  stesso utente, come quello che esegue il codice.
+
+Limiti del processo, configurabili nel `.env` (tra parentesi il valore predefinito):
+
+| Variabile | Limite |
+|---|---|
+| `ESECUTORE_TIMEOUT_S` (20) | secondi per un'esecuzione di codice |
+| `ESECUTORE_TIMEOUT_TOTALE_S` (60) | secondi di esecuzione per tutta l'analisi, avvio compreso |
+| `ESECUTORE_CPU_S` (20) | secondi di CPU (`RLIMIT_CPU`, solo Linux) |
+| `ESECUTORE_MEMORIA_MB` (256) | memoria virtuale (`RLIMIT_AS`, solo Linux) |
+| `ESECUTORE_MAX_CARATTERI` (10000) | risultato restituito all'agente: oltre si taglia, con una nota in fondo |
+
+Su Linux in più nessuna scrittura di file (`RLIMIT_FSIZE` a 0). Se un limite scatta il processo
+si chiude, l'agente riceve un messaggio chiaro, in fondo alla risposta c'è una nota per
+l'utente, la risposta non va in cache e nel log c'è un warning con il `requestId` e il limite.
+
+**Un'analisi alla volta** (`ANALISI_IN_CONTEMPORANEA`, predefinito 1): con 512 MB due processi
+al limite di memoria potrebbero superare il tetto del contenitore. Le altre analisi aspettano
+in coda fino a `ANALISI_ATTESA_MAX_S` secondi (predefinito 30), poi ricevono "servizio occupato,
+riprova tra poco" (503). Briefing, soglie e confronto non passano dalla coda. Su un'istanza con
+più memoria si può alzare.
+
+In Docker, con l'immagine di produzione, il codice eseguito dal processo separato ha provato a
+leggere `/proc/<pid>/environ` e `/proc/<pid>/mem` di tutti i processi del contenitore: nessuno è
+leggibile e la chiave non si trova da nessuna parte. Utenti dei processi: `node avvia.mjs`,
+back end e ChromaDB girano come root, il data agent e il processo separato come `agente`.
+
+Seconda difesa, che resta: i dati del pandas agent sono bytes con un'impronta sha256 e la
+tabella DuckDB degli strumenti fissi ha un'impronta (righe più somma degli hash) che si
+controlla alla fine di ogni analisi, anche se finisce con un errore; se non torna, i dati si
+ricaricano dal CSV e la risposta dell'analisi viene scartata (errore 500).
 
 Limiti da conoscere:
 
-- se un'analisi e uno strumento fisso girano nello stesso momento, lo strumento potrebbe
-  leggere i dati alterati prima che il controllo se ne accorga (una finestra di pochi secondi,
-  solo in quel caso);
-- è una protezione contro modifiche accidentali o ingenue, **non contro un attaccante
-  determinato**, che potrebbe alterare anche le impronte di riferimento in memoria. La
-  soluzione completa è far girare il codice dell'agente in un ambiente isolato, separato dal
-  servizio (tra gli [sviluppi futuri](#sviluppi-futuri)).
+- **la rete non è bloccata**: il codice potrebbe aprire connessioni, ma non ha chiavi da
+  mandare;
+- **su Windows** (sviluppo in locale) il modulo `resource` non esiste: valgono solo i due
+  timeout, senza limiti di memoria, CPU e file (il data agent lo scrive nel log all'avvio);
+- con `RLIMIT_FSIZE` a 0 il codice può ancora creare **file vuoti** in cartelle scrivibili
+  dall'utente `agente` (percorsi assoluti, per esempio `data_agent/charts`), ma non scriverci;
+- **matplotlib** nel processo separato può fallire (non può scrivere la sua cache): il prompt
+  chiede comunque all'agente di non disegnare, i grafici li disegna il servizio;
+- il processo separato gira con lo stesso utente del data agent (cambiarlo richiederebbe di
+  avviare il data agent come root).
 
 ### Il tetto giornaliero di token: dove sta il contatore
 
@@ -361,6 +398,14 @@ Senza chiamate a OpenAI:
 cd data_agent; ..\.venv\Scripts\python.exe -m pytest   # pulizia, validazione, date degli scenari, briefing, soglie, confronto, grafici, sicurezza, riferimenti degli strumenti fissi, database DuckDB, strumento che esegue il codice del pandas agent, processo separato per il codice
 cd backend;    npm test                                  # log, tetto di token, cache, scenari della demo e valutazioni (con un finto OpenAI)
 cd frontend;   npm run build; npm run lint
+```
+
+I test che girano solo su Linux (limiti di memoria, CPU e file, protezione della memoria del
+data agent) e la prova di isolamento con l'app completa si eseguono in Docker, nell'immagine di
+produzione con 512 MB e 0,1 CPU (Docker acceso, circa 20 minuti, nessuna chiamata a OpenAI):
+
+```powershell
+.\.venv\Scripts\python.exe data_agent\tests\docker\prova_in_docker.py
 ```
 
 Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):

@@ -17,6 +17,7 @@ import logging
 import os
 import pickle
 import sys
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -37,13 +38,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
 from langchain_experimental.agents import create_pandas_dataframe_agent
+from langchain_experimental.tools.python.tool import PythonAstREPLTool, sanitize_input
 from langchain_openai import ChatOpenAI
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from briefing import (REGOLE_BRIEFING, REGOLE_CONFRONTO, REGOLE_SOGLIE, confronta_negozi, controlla_soglie,
                       kpi_periodo, prepara_briefing, soglie_superate, testo_confronto, testo_kpi, testo_soglie)
 from database import Database
 from date_scenario import date_riferimento, date_scenario
+from esecutore import Esecutore, Limiti
 from grafici import disegna_grafico, estrai_blocco_grafico
 from pulizia import riepilogo_pulizia
 from pulizia_grafici import avvia_pulizia, ferma_pulizia, intervallo_da_env
@@ -75,10 +78,27 @@ VARIABILI_PUBBLICHE = {
     "LIMITE_RICHIESTE_MINUTO", "TETTO_TOKEN_GIORNALIERO",
     "LOG_LEVEL", "LOG_FORMAT", "PULIZIA_GRAFICI_MINUTI",
     "CACHE_MAX_VOCI", "CACHE_TTL_MINUTI", "MAX_CHIAMATE_OPENAI",
+    # Limiti del processo che esegue il codice del pandas agent (esecutore.py) e coda delle analisi
+    "ESECUTORE_TIMEOUT_S", "ESECUTORE_TIMEOUT_TOTALE_S", "ESECUTORE_CPU_S", "ESECUTORE_MEMORIA_MB",
+    "ESECUTORE_MAX_CARATTERI", "ANALISI_IN_CONTEMPORANEA", "ANALISI_ATTESA_MAX_S",
 }
 for _nome in VARIABILI_PUBBLICHE:
     if VALORI_ENV.get(_nome) and _nome not in os.environ:
         os.environ[_nome] = VALORI_ENV[_nome]
+
+
+
+def memoria_non_ispezionabile() -> bool:
+    """Linux: PR_SET_DUMPABLE a 0. La memoria del processo (/proc/<pid>/mem) e le sue variabili
+    d'ambiente (/proc/<pid>/environ) diventano leggibili solo da root, anche per i processi dello
+    stesso utente, come quello che esegue il codice dell'agente: qui c'è la chiave OpenAI."""
+    if not sys.platform.startswith("linux"):
+        return False
+    import ctypes
+    return ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) == 0  # 4 = PR_SET_DUMPABLE
+
+
+MEMORIA_PROTETTA = memoria_non_ispezionabile()
 
 # La chiave resta solo in questa variabile e si passa esplicitamente a ChatOpenAI.
 # Se fosse impostata anche nella shell, la si toglie comunque da os.environ.
@@ -99,6 +119,9 @@ VALORI_RISERVATI = sorted(
 )
 MESSAGGIO_BLOCCATO = ("La risposta è stata bloccata perché conteneva informazioni riservate. "
                       "Riformula la domanda sui dati del negozio.")
+MESSAGGIO_OCCUPATO = "Il servizio sta già facendo un'altra analisi dei dati: riprova tra poco."
+NOTA_CODICE_FERMATO = ("Nota: una parte del calcolo è stata interrotta perché superava i limiti di tempo o di "
+                       "risorse del servizio, quindi la risposta potrebbe essere incompleta.")
 MESSAGGIO_DATI_ALTERATI = ("L'analisi è stata scartata: il codice eseguito ha modificato i dati del servizio, "
                            "che sono stati ricaricati. Riprova la domanda.")
 
@@ -116,6 +139,23 @@ MAX_CARATTERI_CODICE = 4000   # codice mostrato in "Come l'ho calcolato": oltre 
 MAX_GIORNI_PERIODO = 400      # periodo massimo per soglie e confronto
 
 logger = logging.getLogger("data_agent")
+
+
+def numero_positivo(nome: str, predefinito):
+    """Valore della variabile d'ambiente (stesso tipo del default); mancante, non valido o <= 0: il default."""
+    try:
+        valore = type(predefinito)(os.getenv(nome, ""))
+    except ValueError:
+        return predefinito
+    return valore if valore > 0 else predefinito
+
+
+# Analisi del pandas agent in contemporanea (ognuna con il suo processo per il codice): le altre
+# aspettano in coda fino a ATTESA_MAX_ANALISI_S, poi ricevono 503. Briefing, soglie e confronto no.
+# Con 512 MB (Render gratuito) una sola; su un'istanza con più memoria si può alzare.
+ANALISI_IN_CONTEMPORANEA = numero_positivo("ANALISI_IN_CONTEMPORANEA", 1)
+ATTESA_MAX_ANALISI_S = numero_positivo("ANALISI_ATTESA_MAX_S", 30.0)
+POSTI_ANALISI = threading.BoundedSemaphore(ANALISI_IN_CONTEMPORANEA)
 
 # Stato caricato all'avvio e condiviso tra le richieste (solo in lettura).
 # I dati puliti sono conservati come bytes (immutabili) e ogni richiesta ne ricostruisce
@@ -211,6 +251,24 @@ class ContaChiamate(BaseCallbackHandler):
         self.chiamate += 1
 
 
+class StrumentoCodiceIsolato(PythonAstREPLTool):
+    """Lo strumento python_repl_ast del pandas agent, con lo stesso nome, descrizione e parametri (il
+    modello riceve la stessa definizione), ma il codice gira nel processo separato dell'Esecutore."""
+
+    _esecutore: Esecutore = PrivateAttr()
+
+    @classmethod
+    def con(cls, esecutore: Esecutore) -> "StrumentoCodiceIsolato":
+        strumento = cls()
+        strumento._esecutore = esecutore
+        return strumento
+
+    def _run(self, query: str, run_manager=None) -> str:
+        if self.sanitize_input:
+            query = sanitize_input(query)
+        return self._esecutore.esegui(query)
+
+
 @asynccontextmanager
 async def ciclo_di_vita(app: FastAPI):
     """All'avvio controlla la configurazione, carica e pulisce i dati una sola volta."""
@@ -229,6 +287,12 @@ async def ciclo_di_vita(app: FastAPI):
         raise
     stato["testo_prompt"] = PERCORSO_PROMPT.read_text(encoding="utf-8")
     stato["scenari"] = json.loads(PERCORSO_SCENARI.read_text(encoding="utf-8"))
+    # Dove gira il codice scritto dal pandas agent e con quali limiti (su Windows solo i timeout)
+    limiti = Limiti.da_env()
+    logger.log(logging.INFO if sys.platform.startswith("linux") else logging.WARNING,
+               "codice del pandas agent in un processo separato: %s; analisi in contemporanea %d, attesa massima "
+               "in coda %g s; memoria del data agent protetta (PR_SET_DUMPABLE): %s", limiti.descrizione(),
+               ANALISI_IN_CONTEMPORANEA, ATTESA_MAX_ANALISI_S, "sì" if MEMORIA_PROTETTA else "no (solo Linux)")
     # Grafici più vecchi di 24 ore: un giro subito e poi uno ogni PULIZIA_GRAFICI_MINUTI
     pulizia = avvia_pulizia(CARTELLA_GRAFICI, intervallo_da_env())
     try:
@@ -371,13 +435,16 @@ def codice_eseguito(passi: list) -> str | None:
 
 
 def esegui_analisi(domanda: str, percorso_grafico: Path, scenario: dict,
-                   callbacks: list | None = None) -> tuple[str, dict, str | None]:
+                   callbacks: list | None = None) -> tuple[str, dict, str | None, str | None]:
     """Fa analizzare la domanda al pandas agent su una copia nuova dei dati.
 
-    Restituisce (testo della risposta, token usati, codice eseguito); i token sono un dizionario
-    con totale, ingresso (di cui dalla cache) e uscita. Il testo è già passato
+    Restituisce (testo della risposta, token usati, codice eseguito, limite scattato); i token sono un
+    dizionario con totale, ingresso (di cui dalla cache) e uscita. Il testo è già passato
     dal filtro sui dati riservati e non contiene più il blocco del grafico, che se valido è stato
-    disegnato in percorso_grafico. Le eccezioni di OpenAI risalgono al chiamante.
+    disegnato in percorso_grafico. Il codice scritto dall'agente gira in un processo separato
+    (esecutore.py), avviato subito: si prepara mentre il modello scrive il primo codice. Il limite
+    scattato (tempo, memoria...) è None se il codice non è stato fermato; se c'è, in fondo alla
+    risposta si aggiunge una nota per l'utente. Le eccezioni di OpenAI risalgono al chiamante.
     """
     contatore = UsageMetadataCallbackHandler()
     chiamate = ContaChiamate()
@@ -390,18 +457,25 @@ def esegui_analisi(domanda: str, percorso_grafico: Path, scenario: dict,
         timeout=TIMEOUT_CHIAMATA,
         callbacks=[contatore, chiamate, *(callbacks or [])],
     )
-    agente = create_pandas_dataframe_agent(
-        llm,
-        nuova_copia_dati(date_scenario(scenario)[1]),
-        agent_type="tool-calling",
-        prefix=costruisci_prompt(scenario),
-        number_of_head_rows=RIGHE_ANTEPRIMA,
-        max_iterations=MAX_PASSI_PER_DOMANDA,
-        max_execution_time=MAX_SECONDI_PER_DOMANDA,
-        allow_dangerous_code=True,
-        return_intermediate_steps=True,  # per "Come l'ho calcolato"
-    )
-    risultato = agente.invoke({"input": domanda})
+    dati = nuova_copia_dati(date_scenario(scenario)[1])
+    # Il processo per il codice parte subito, in background: import di pandas e dati mentre il modello
+    # scrive il primo codice. Si chiude sempre all'uscita dal blocco, anche con un errore.
+    with Esecutore(dati) as esecutore:
+        agente = create_pandas_dataframe_agent(
+            llm,
+            dati,  # per il prompt (anteprima delle righe): il codice non gira più in questo processo
+            agent_type="tool-calling",
+            prefix=costruisci_prompt(scenario),
+            number_of_head_rows=RIGHE_ANTEPRIMA,
+            max_iterations=MAX_PASSI_PER_DOMANDA,
+            max_execution_time=MAX_SECONDI_PER_DOMANDA,
+            allow_dangerous_code=True,
+            return_intermediate_steps=True,  # per "Come l'ho calcolato"
+        )
+        # Stessa definizione dello strumento (il modello non vede differenze), esecuzione nel processo separato
+        agente.tools = [StrumentoCodiceIsolato.con(esecutore)]
+        risultato = agente.invoke({"input": domanda})
+        limite = esecutore.limite
     usi = contatore.usage_metadata.values()
     token = {
         "totale": sum(uso.get("total_tokens", 0) for uso in usi),
@@ -421,10 +495,13 @@ def esegui_analisi(domanda: str, percorso_grafico: Path, scenario: dict,
     if contiene_dati_riservati(testo):
         logger.warning("Risposta bloccata dal filtro: conteneva informazioni riservate")
         annota(bloccata_dal_filtro=True)
-        return MESSAGGIO_BLOCCATO, token, None
+        return MESSAGGIO_BLOCCATO, token, None, limite
 
     codice = codice_eseguito(risultato.get("intermediate_steps") or [])
-    return grafico_dalla_risposta(testo, percorso_grafico), token, codice
+    testo = grafico_dalla_risposta(testo, percorso_grafico)
+    if limite:
+        testo = f"{testo}\n\n{NOTA_CODICE_FERMATO}"
+    return testo, token, codice, limite
 
 
 # ---------------------------------------------------------------------------
@@ -469,19 +546,28 @@ def analizza(richiesta: Domanda, request: Request):
     nome_grafico = f"grafico_{uuid.uuid4().hex}.png"
     percorso_grafico = CARTELLA_GRAFICI / nome_grafico
 
+    # Una analisi alla volta (ANALISI_IN_CONTEMPORANEA): le altre aspettano in coda, poi 503
+    if not POSTI_ANALISI.acquire(timeout=ATTESA_MAX_ANALISI_S):
+        logger.warning("Analisi rifiutata: servizio occupato dopo %g s di attesa in coda", ATTESA_MAX_ANALISI_S)
+        annota(occupato=True)
+        raise HTTPException(status_code=503, detail=MESSAGGIO_OCCUPATO)
     dati_integri = True
     try:
-        risposta, token, codice = esegui_analisi(domanda, percorso_grafico, scenario)
+        risposta, token, codice, limite = esegui_analisi(domanda, percorso_grafico, scenario)
     except Exception as errore:
         logger.error("Analisi non riuscita: %s", type(errore).__name__)
         raise HTTPException(status_code=500, detail=messaggio_errore(errore))
     finally:
-        # Anche se l'analisi è finita con un errore: il codice dell'agente potrebbe aver modificato la tabella
+        POSTI_ANALISI.release()
+        # Seconda difesa: il codice dell'agente gira in un processo separato senza accesso alla tabella,
+        # ma l'impronta si ricontrolla comunque, anche se l'analisi è finita con un errore
         dati_integri = controlla_database_dopo_analisi()
     if not dati_integri:
         annota(dati_alterati=True)
         raise HTTPException(status_code=500, detail=MESSAGGIO_DATI_ALTERATI)
     annota(token_ingresso=token["ingresso"], token_uscita=token["uscita"])
+    if limite:
+        annota(codice_fermato=limite)
 
     return {
         "risposta": risposta,
@@ -493,6 +579,8 @@ def analizza(richiesta: Domanda, request: Request):
         "token_uscita": token["uscita"],
         # Risposta sostituita dal filtro dei segreti: il back end non la salva in cache
         "bloccata_dal_filtro": risposta == MESSAGGIO_BLOCCATO,
+        # Codice fermato da un limite (tempo, memoria...): risposta incompleta, il back end non la salva in cache
+        "codice_fermato": limite is not None,
         "codice": codice,  # mostrato come testo, mai eseguito dal front end
     }
 

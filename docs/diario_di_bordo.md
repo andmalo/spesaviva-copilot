@@ -745,3 +745,49 @@
   Esito in Docker: 53 test del modulo superati, compresi memoria (1 GB
   rifiutato con 256 MB), CPU, scrittura di file e chiusura dei processi
   avviati dal codice.
+- Verifiche prima della parte 3: il DataFrame arriva al processo
+  separato come pickle (solo dal data agent al processo); un test
+  confronta un'impronta calcolata dentro e fuori sui dati di un'analisi
+  del servizio (tipi, indice, valori, NaN, NaT, booleani): identica.
+  Salvato anche il riferimento delle richieste HTTP che il servizio
+  manda al modello (tests/openai_finto.py: finto OpenAI che registra il
+  corpo delle richieste, anche in streaming, raggiunto con
+  OPENAI_BASE_URL), con lo strumento originale.
+- Parte 3, integrazione nel pandas agent (data_agent/app.py):
+  - StrumentoCodiceIsolato: lo strumento python_repl_ast con la stessa
+    definizione, ma il codice va all'Esecutore; prende il posto di
+    quello di LangChain dopo create_pandas_dataframe_agent, così il
+    prompt (con l'anteprima dei dati) resta lo stesso;
+  - l'Esecutore parte prima di creare l'agente: l'import di pandas si
+    sovrappone alla prima chiamata al modello;
+  - un'analisi alla volta (ANALISI_IN_CONTEMPORANEA, predefinito 1), le
+    altre in coda fino a ANALISI_ATTESA_MAX_S (30 s), poi 503 "servizio
+    occupato"; briefing, soglie e confronto non passano dalla coda;
+  - se un limite ferma il codice: in fondo alla risposta una nota per
+    l'utente (scelta mia, per avere un messaggio chiaro anche se il
+    modello non lo scrive), codice_fermato nella risposta e il back end
+    non la salva in cache (come per il 503);
+  - PR_SET_DUMPABLE a 0 nel data agent (Linux); all'avvio una riga di
+    log con i limiti (warning su Windows, dove valgono solo i timeout);
+  - il controllo dell'impronta DuckDB dopo ogni analisi resta.
+  Test: i riferimenti della parte 1 e le richieste al modello passano
+  identici (prompt e definizione dello strumento compresi); i test di
+  sicurezza xfail ora passano e non sono più xfail.
+- Prova in Docker (data_agent/tests/docker/prova_in_docker.py, immagine
+  di produzione, 512 MB, 0,1 CPU):
+  - 72 test pytest superati con l'utente agente, compresi quelli solo
+    Linux (memoria: 2 GB rifiutati con il limite di 256 MB; CPU;
+    scrittura di file; PR_SET_DUMPABLE; processi avviati dal codice
+    chiusi) e il ciclo infinito, che prima non si poteva eseguire;
+  - isolamento con l'app completa avviata come su Render, chiave finta e
+    unica, finto OpenAI nel contenitore: il codice eseguito dal processo
+    separato ha provato a leggere /proc/<pid>/environ e /proc/<pid>/mem
+    di tutti i processi: PermissionError per tutti, chiave mai trovata.
+    Controllo positivo: nella propria memoria la sonda la trova, quindi
+    la ricerca funziona. Utenti: node avvia.mjs, back end e ChromaDB
+    root; data agent e processo separato agente.
+- Differenza nota, solo in un caso raro: se il modello restituisce un
+  oggetto (per esempio df) e in un passo successivo lo modifica, prima
+  LangChain ricalcolava il testo del passo precedente con l'oggetto già
+  modificato; ora il testo è quello del momento in cui il codice è stato
+  eseguito.

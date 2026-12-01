@@ -138,6 +138,8 @@ async function analizza_dati(domanda, segnaleRichiesta, scenario) {
     tokenUscita: Number.isFinite(dati.token_uscita) ? dati.token_uscita : 0,
     // Risposta bloccata dal filtro dei segreti del data agent: non va in cache
     bloccata: dati.bloccata_dal_filtro === true,
+    // Codice dell'agente fermato da un limite (tempo, memoria...): risposta incompleta, non va in cache
+    codiceFermato: dati.codice_fermato === true,
   };
 }
 

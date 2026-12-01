@@ -129,7 +129,7 @@ def analisi_finta(modifica: bool, errore: bool = False):
             exec(CODICE_DELL_AGENTE)  # noqa: S102 - simula il codice eseguito dal pandas agent
         if errore:
             raise RuntimeError("analisi interrotta")
-        return "Risposta dell'analisi.", TOKEN_FINTI, None
+        return "Risposta dell'analisi.", TOKEN_FINTI, None, None
     return esegui
 
 

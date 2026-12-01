@@ -48,8 +48,8 @@ _INTESTAZIONE = struct.Struct(">I")
 
 # Messaggi per l'agente quando scatta un limite (al posto del risultato del codice)
 MESSAGGI_LIMITE = {
-    "timeout": "superato il tempo massimo per un'esecuzione ({timeout_s} s)",
-    "timeout_totale": "superato il tempo massimo di esecuzione per questa analisi ({timeout_totale_s} s)",
+    "timeout": "superato il tempo massimo per un'esecuzione ({timeout_s:g} s)",
+    "timeout_totale": "superato il tempo massimo di esecuzione per questa analisi ({timeout_totale_s:g} s)",
     "cpu": "superato il tempo massimo di CPU ({cpu_s} s)",
     "memoria": "superata la memoria massima ({memoria_mb} MB)",
     "file": "il codice ha provato a scrivere un file, cosa non permessa",
@@ -249,6 +249,11 @@ class Esecutore:
     def chiudi(self) -> None:
         """Chiude il processo e cancella la sua cartella. Si può chiamare più volte."""
         self._finalizzatore()
+
+    @property
+    def limite(self) -> str | None:
+        """Il limite scattato in questa analisi (chiave di MESSAGGI_LIMITE), oppure None."""
+        return self._limite
 
     @property
     def attivo(self) -> bool:

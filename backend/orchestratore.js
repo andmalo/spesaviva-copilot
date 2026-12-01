@@ -190,6 +190,7 @@ async function eseguiStrumento(chiamata, esito, segnale, scenario) {
   if (segnale.aborted) throw new RichiestaAnnullata();
   if (risultato.errore) esito[NON_IN_CACHE] ??= "errore di uno strumento";
   if (risultato.bloccata) esito[NON_IN_CACHE] ??= "bloccata dal filtro";
+  if (risultato.codiceFermato) esito[NON_IN_CACHE] ??= "codice fermato da un limite";
 
   // Token del data agent: contano nella risposta e nel tetto giornaliero
   if (risultato.token) {

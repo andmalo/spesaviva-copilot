@@ -105,7 +105,7 @@ Il ciclo di function calling con l'LLM.
 Gli strumenti che l'LLM può chiamare. Ognuno restituisce `testoPerLLM` (l'unica
 cosa che torna al modello) e campi per il front end.
 - `cerca_procedure()`: ricerca nel manuale (k=3, distanza ≤ 0,40).
-- `analizza_dati()`: domanda libera al data agent.
+- `analizza_dati()`: domanda libera al data agent; con `codice_fermato` (codice dell'agente fermato da un limite) la risposta non va in cache, come quelle bloccate dal filtro.
 - `prepara_briefing()`, `controlla_soglie()`, `confronta_negozi()`: calcoli deterministici del data agent.
 - `chiediAlDataAgent()`: chiamata HTTP comune, con timeout ed errori senza dettagli sensibili.
 - `testoBriefing()`: trasforma il briefing in testo compatto con gli esiti già decisi.
@@ -183,7 +183,10 @@ function calling. Calibrati con i test: non si modificano senza ripetere i test.
 Servizio FastAPI: configurazione sicura, copia dei dati per ogni richiesta,
 pandas agent e endpoint.
 - Endpoint: `/analizza`, `/briefing`, `/soglie`, `/confronto`, `/scenari/{id}/date`, `/versione` (impronta dei dati, modello, hash del prompt: per la cache del back end), `/health`, `/charts` (grafici).
-- `esegui_analisi()`: crea il pandas agent (max 5 passi, timeout, nessun retry), filtra la risposta, estrae codice e grafico.
+- `esegui_analisi()`: crea il pandas agent (max 5 passi, timeout, nessun retry), filtra la risposta, estrae codice e grafico. Il codice dell'agente gira nel processo separato di un `Esecutore`, avviato prima della prima chiamata al modello; se scatta un limite, in fondo alla risposta va `NOTA_CODICE_FERMATO`.
+- `StrumentoCodiceIsolato`: lo strumento `python_repl_ast` con la stessa definizione (nome, descrizione, parametri), ma `_run` manda il codice all'`Esecutore`; prende il posto di quello di LangChain in `agente.tools`.
+- `/analizza`: un'analisi alla volta (`POSTI_ANALISI`, `ANALISI_IN_CONTEMPORANEA`), le altre in coda fino a `ATTESA_MAX_ANALISI_S`, poi 503 `MESSAGGIO_OCCUPATO`; nella risposta `codice_fermato` (il back end non la salva in cache).
+- `memoria_non_ispezionabile()`: `PR_SET_DUMPABLE` a 0 all'avvio (Linux), così memoria e variabili del data agent non sono leggibili dal processo separato.
 - `nuova_copia_dati()`: copia nuova da bytes con controllo sha256, tagliata a "ieri" dello scenario; solo per il pandas agent (`/analizza`): gli strumenti fissi leggono da DuckDB.
 - `contiene_dati_riservati()`, `codice_eseguito()`: filtro dei segreti e codice per "Come l'ho calcolato".
 - La chiave OpenAI non va mai in `os.environ` (letta con `dotenv_values`).
@@ -221,8 +224,8 @@ alla risposta.
 - `disegna_grafico()`: barre orizzontali, sempre lo stesso stile, un grafico alla volta (lock).
 
 ### `esecutore.py` e `processo_codice.py`
-Esecuzione del codice scritto dal pandas agent in un processo separato (non ancora collegata al
-pandas agent). Un `Esecutore` per analisi: il processo parte subito in background
+Esecuzione del codice scritto dal pandas agent in un processo separato (lo usa `esegui_analisi()`
+in `app.py`). Un `Esecutore` per analisi: il processo parte subito in background
 (`python -I -B processo_codice.py`), in una cartella temporanea vuota e con un ambiente svuotato, riceve
 la copia dei dati e conserva le variabili tra un passo e l'altro.
 - `Esecutore.esegui()`: manda il codice e restituisce il testo per l'agente, come lo strumento originale;
@@ -275,7 +278,7 @@ passa, ciò che la pulizia non può sistemare ferma il caricamento.
 
 ### `prompt_data_agent.txt`, `tests/`
 Prompt del pandas agent (calibrato con i test); test pytest (pulizia, validazione, log,
-date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici; `test_database.py`: tabella DuckDB uguale al DataFrame, filtro su ieri, parametri, thread, impronta; `test_strumento_codice.py`: testo che il pandas agent riceve dallo strumento che esegue il codice, per frammenti tipici, confrontato con `tests/riferimenti/strumento_codice.json` (passando da `esegui_analisi` con un modello finto), e test di sicurezza su cosa il codice dell'agente non deve poter fare, segnati xfail finché il codice gira nel processo del servizio). Il notebook della fase di prototipazione
+date degli scenari, briefing, soglie, confronto, grafici, sicurezza; `test_riferimenti.py`: risultati di briefing, soglie e confronto confrontati con i riferimenti salvati in `tests/riferimenti/`, numeri con tolleranza 1e-9 e testi identici; `test_database.py`: tabella DuckDB uguale al DataFrame, filtro su ieri, parametri, thread, impronta; `test_strumento_codice.py`: testo che il pandas agent riceve dallo strumento che esegue il codice, per frammenti tipici, confrontato con `tests/riferimenti/strumento_codice.json` (passando da `esegui_analisi` con un modello finto), e `tests/riferimenti/richieste_al_modello.json` (richieste HTTP al modello, prompt e definizione dello strumento compresi), test di sicurezza su cosa il codice dell'agente non deve poter fare e test di `/analizza` con codice fermato e coda; `test_esecutore.py`: il processo separato da solo; `openai_finto.py`: finto OpenAI HTTP, anche in streaming, raggiunto con `OPENAI_BASE_URL`; `docker/prova_in_docker.py`: i test solo Linux e la prova di isolamento con l'app completa, nell'immagine di produzione con 512 MB e 0,1 CPU). Il notebook della fase di prototipazione
 è in `notebooks/prototipo_data_agent.ipynb`, nella radice del repository.
 
 ### `benchmark/benchmark.py`
