@@ -220,6 +220,21 @@ alla risposta.
 - `valida_spec()`: unità ammesse, valori finiti, max 12 barre.
 - `disegna_grafico()`: barre orizzontali, sempre lo stesso stile, un grafico alla volta (lock).
 
+### `esecutore.py` e `processo_codice.py`
+Esecuzione del codice scritto dal pandas agent in un processo separato (non ancora collegata al
+pandas agent). Un `Esecutore` per analisi: il processo parte subito in background
+(`python -I -B processo_codice.py`), in una cartella temporanea vuota e con un ambiente svuotato, riceve
+la copia dei dati e conserva le variabili tra un passo e l'altro.
+- `Esecutore.esegui()`: manda il codice e restituisce il testo per l'agente, come lo strumento originale;
+  timeout per esecuzione e totale, output oltre `max_caratteri` tagliato con una nota in fondo.
+- `Limiti.da_env()`: `ESECUTORE_TIMEOUT_S`, `ESECUTORE_TIMEOUT_TOTALE_S`, `ESECUTORE_CPU_S`,
+  `ESECUTORE_MEMORIA_MB`, `ESECUTORE_MAX_CARATTERI`.
+- `chiudi()` (anche con `with` e, se nessuno lo chiama, quando l'oggetto viene eliminato): chiude il processo,
+  con i processi che ha avviato, e cancella la cartella.
+- `processo_codice.py`: limiti del modulo `resource` (solo Linux: memoria virtuale, CPU, nessuna scrittura
+  di file), `esegui()` copiata da `PythonAstREPLTool._run` e `in_testo()` da LangChain, così l'agente riceve
+  lo stesso testo. Verso il data agent solo JSON, mai pickle.
+
 ### `database.py`
 Database DuckDB in memoria per gli strumenti fissi (briefing, soglie, confronto); il pandas agent
 resta su pandas. La tabella `dati` si crea all'avvio (`carica_dati_puliti()` in `app.py`) dal DataFrame

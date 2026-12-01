@@ -709,3 +709,39 @@
   falliscono tutti, come previsto. Il test "modifica del DataFrame che
   non influisce sul servizio" passa già oggi (ogni analisi lavora su una
   copia nuova) e non è xfail.
+- Parte 2, modulo dell'esecutore (data_agent/esecutore.py, con il
+  processo data_agent/processo_codice.py), non ancora collegato al
+  pandas agent:
+  - il processo parte con python -I -B in una cartella temporanea vuota
+    (cancellata alla chiusura) e con un ambiente svuotato: solo
+    COLUMNS/LINES (la stessa larghezza del data agent, per le tabelle di
+    pandas), un thread per numpy, MPLBACKEND, PYTHONIOENCODING e, su
+    Linux, LC_CTYPE; con -I i moduli del servizio non sono importabili;
+  - il costruttore torna subito (11 ms): avvio e invio dei dati vanno in
+    background, la prima esecuzione aspetta che il processo sia pronto;
+  - verso il data agent solo JSON, mai pickle: il data agent non deve
+    ricostruire oggetti creati da codice non fidato. Il canale è una
+    copia privata dello standard output, che va su /dev/null: le stampe
+    del codice non possono rompere il protocollo;
+  - l'esecuzione è copiata riga per riga da PythonAstREPLTool._run e la
+    trasformazione in testo da LangChain; un test confronta il testo con
+    lo strumento originale su tutti i 31 casi della parte 1;
+  - chiusura garantita: con chiudi() o with, e anche se nessuno lo
+    chiude (finalizzatore); fuori da Windows si chiude tutto il gruppo di
+    processi, compresi quelli avviati dal codice; se il data agent muore
+    il processo esce (fine del canale e, su Linux, PR_SET_PDEATHSIG).
+- Problemi trovati provando in Docker (Linux, 512 MB, 0,1 CPU):
+  - con RLIMIT_FSIZE a 0 la scrittura di un file falliva in silenzio
+    (file vuoto, nessun messaggio), perché Python all'avvio ignora il
+    segnale SIGXFSZ. Il processo rimette il comportamento di default:
+    un tentativo di scrittura chiude il processo e l'agente riceve il
+    messaggio;
+  - Python aggiungeva LC_CTYPE all'ambiente (PEP 538): ora è impostata
+    esplicitamente, così l'elenco delle variabili è fisso;
+  - due test misuravano tempi che con 0,1 CPU non reggono (due avvii si
+    dividono la stessa CPU; l'avvio da solo consumava il budget totale
+    di 2 s): ora controllano la sovrapposizione delle esecuzioni e un
+    budget di 12 s.
+  Esito in Docker: 53 test del modulo superati, compresi memoria (1 GB
+  rifiutato con 256 MB), CPU, scrittura di file e chiusura dei processi
+  avviati dal codice.
