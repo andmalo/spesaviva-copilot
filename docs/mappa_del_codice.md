@@ -105,7 +105,7 @@ Il ciclo di function calling con l'LLM.
 Gli strumenti che l'LLM può chiamare. Ognuno restituisce `testoPerLLM` (l'unica
 cosa che torna al modello) e campi per il front end.
 - `cerca_procedure()`: ricerca nel manuale (k=3, distanza ≤ 0,40).
-- `analizza_dati()`: domanda libera al data agent; con `codice_fermato` (codice dell'agente fermato da un limite) la risposta non va in cache, come quelle bloccate dal filtro.
+- `analizza_dati()`: domanda libera al data agent; con `codice_fermato` (codice dell'agente fermato da un limite) la risposta non va in cache, come quelle bloccate dal filtro, e in fondo c'è la nota fissa per l'utente.
 - `prepara_briefing()`, `controlla_soglie()`, `confronta_negozi()`: calcoli deterministici del data agent.
 - `chiediAlDataAgent()`: chiamata HTTP comune, con timeout ed errori senza dettagli sensibili.
 - `testoBriefing()`: trasforma il briefing in testo compatto con gli esiti già decisi.
@@ -122,6 +122,9 @@ Regole fisse applicate al testo dell'LLM.
 - `separaFonti()` (blocco `[FONTI]`), `separaBozza()` (blocco `[BOZZA]`).
 - `togliDomandaFinale()`: toglie le frasi finali che offrono altro.
 - `aggiungiFonteUfficiale()`: in inglese aggiunge la fonte (manuale in italiano).
+- `aggiungiNotaCodiceFermato()`: se il data agent ha fermato il codice di un'analisi per un limite, nota fissa
+  in fondo alla risposta nella lingua della conversazione (`NOTA_CODICE_FERMATO`, IT/EN); la chiama
+  `completaRisposta()` in `orchestratore.js`.
 
 ### `scenari.js` + `scenari.json`
 I tre scenari della demo ammessi (data di "oggi" e negozio), letti anche dal data agent
@@ -183,7 +186,7 @@ function calling. Calibrati con i test: non si modificano senza ripetere i test.
 Servizio FastAPI: configurazione sicura, copia dei dati per ogni richiesta,
 pandas agent e endpoint.
 - Endpoint: `/analizza`, `/briefing`, `/soglie`, `/confronto`, `/scenari/{id}/date`, `/versione` (impronta dei dati, modello, hash del prompt: per la cache del back end), `/health`, `/charts` (grafici).
-- `esegui_analisi()`: crea il pandas agent (max 5 passi, timeout, nessun retry), filtra la risposta, estrae codice e grafico. Il codice dell'agente gira nel processo separato di un `Esecutore`, avviato prima della prima chiamata al modello; se scatta un limite, in fondo alla risposta va `NOTA_CODICE_FERMATO`.
+- `esegui_analisi()`: crea il pandas agent (max 5 passi, timeout, nessun retry), filtra la risposta, estrae codice e grafico. Il codice dell'agente gira nel processo separato di un `Esecutore`, avviato prima della prima chiamata al modello; restituisce anche il limite scattato, che `/analizza` segnala con `codice_fermato`.
 - `StrumentoCodiceIsolato`: lo strumento `python_repl_ast` con la stessa definizione (nome, descrizione, parametri), ma `_run` manda il codice all'`Esecutore`; prende il posto di quello di LangChain in `agente.tools`.
 - `/analizza`: un'analisi alla volta (`POSTI_ANALISI`, `ANALISI_IN_CONTEMPORANEA`), le altre in coda fino a `ATTESA_MAX_ANALISI_S`, poi 503 `MESSAGGIO_OCCUPATO`; nella risposta `codice_fermato` (il back end non la salva in cache).
 - `memoria_non_ispezionabile()`: `PR_SET_DUMPABLE` a 0 all'avvio (Linux), così memoria e variabili del data agent non sono leggibili dal processo separato.

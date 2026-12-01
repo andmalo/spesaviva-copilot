@@ -791,3 +791,11 @@
   LangChain ricalcolava il testo del passo precedente con l'oggetto già
   modificato; ora il testo è quello del momento in cui il codice è stato
   eseguito.
+- Correzione della nota per l'utente (dopo la parte 3): la aggiungevo
+  nel data agent, in italiano, ma la risposta del data agent non arriva
+  all'utente: è il risultato dello strumento analizza_dati per il
+  modello dell'orchestratore, che poteva riformularla o ometterla. Ora
+  il data agent segnala solo codice_fermato e la nota la aggiunge il
+  back end in completaRisposta, nella lingua della conversazione
+  (italiano o inglese), come la fonte ufficiale in inglese. Test nel
+  back end per le due lingue e per l'assenza della nota senza limiti.

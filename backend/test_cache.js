@@ -13,12 +13,13 @@ const path = require("node:path");
 const { spawn, execSync } = require("node:child_process");
 
 const { creaCache, chiaveCache, normalizzaDomanda } = require("./cache");
+const { NOTA_CODICE_FERMATO } = require("./testo_risposte");
 
 const PORTA_BACKEND = 3121, PORTA_OPENAI = 3122, PORTA_DATA_AGENT = 3123;
 const URL = `http://127.0.0.1:${PORTA_BACKEND}`;
 const FILE_CONTATORE = path.join(os.tmpdir(), `contatore_cache_test_${process.pid}.json`);
 const FILE_FEEDBACK = path.join(os.tmpdir(), `feedback_cache_test_${process.pid}.jsonl`);
-const TETTO = 390; // token al giorno: raggiunto esattamente alla fine della sequenza qui sotto (15 per chiamata)
+const TETTO = 450; // token al giorno: raggiunto esattamente alla fine della sequenza qui sotto (15 per chiamata)
 // Lo stesso messaggio di MESSAGGIO_DATI_ALTERATI in data_agent/app.py (impronta della tabella non valida)
 // Lo stesso messaggio di MESSAGGIO_OCCUPATO in data_agent/app.py (un'altra analisi in corso, attesa in coda finita)
 const MESSAGGIO_OCCUPATO = "Il servizio sta già facendo un'altra analisi dei dati: riprova tra poco.";
@@ -129,7 +130,7 @@ const dataAgentFinto = http.createServer((req, res) => {
       if (/alterati/.test(domanda)) return json(500, { detail: MESSAGGIO_DATI_ALTERATI });
       // Codice dell'agente fermato da un limite: risposta con la nota, codice_fermato vero
       if (/fermato/.test(domanda)) {
-        return json(200, { risposta: "Il calcolo era troppo pesante.\n\nNota: una parte del calcolo è stata interrotta.",
+        return json(200, { risposta: "Il calcolo era troppo pesante.",
           grafico: null, pulizia: null, token: 0, codice: "while True:\n    pass", bloccata_dal_filtro: false, codice_fermato: true });
       }
       // Un'altra analisi in corso e attesa in coda finita: 503
@@ -140,9 +141,9 @@ const dataAgentFinto = http.createServer((req, res) => {
   });
 });
 
-async function chat(sessionId, messaggio, scenario = "caldo") {
+async function chat(sessionId, messaggio, scenario = "caldo", lingua = "it") {
   const r = await fetch(`${URL}/api/chat`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, messaggio, scenario }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, messaggio, scenario, lingua }),
   });
   // Richieste rimaste nel minuto, dall'intestazione RateLimit (draft-8): "...; r=9; t=60"
   const rimaste = Number((r.headers.get("ratelimit") ?? "").match(/r=(\d+)/)?.[1]);
@@ -225,6 +226,13 @@ async function testServer() {
     verifica(`codice fermato da un limite: risposta normale (stato ${fermato.stato})`,
       fermato.stato === 200 && fermato.corpo?.strumenti?.[0]?.nome === "analizza_dati");
     verifica("risposta con codice fermato non salvata in cache: ogni volta al modello", chiamateOpenAI === c + 4);
+    verifica("codice fermato: nota fissa in fondo alla risposta, in italiano",
+      fermato.corpo?.risposta?.endsWith(`\n\n${NOTA_CODICE_FERMATO.it}`));
+    const fermatoEn = await chat(nuova(), "Fai un'analisi con codice fermato", "caldo", "en");
+    verifica("codice fermato: nota fissa in fondo alla risposta, in inglese",
+      fermatoEn.corpo?.risposta?.endsWith(`\n\n${NOTA_CODICE_FERMATO.en}`) && !fermatoEn.corpo.risposta.includes(NOTA_CODICE_FERMATO.it));
+    const normale = await chat(nuova(), "Fai un'analisi con dati alterati");
+    verifica("senza codice fermato nessuna nota", !normale.corpo?.risposta?.includes(NOTA_CODICE_FERMATO.it));
     c = chiamateOpenAI;
     const occupato = await chat(nuova(), "Fai un'analisi a servizio occupato");
     const occupatoAlModello = ultimoRisultatoStrumento;

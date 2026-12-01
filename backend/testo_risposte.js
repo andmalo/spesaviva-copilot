@@ -61,4 +61,17 @@ function aggiungiFonteUfficiale(testo, lingua, sezioni) {
   return `${senzaRighe}\n\nOfficial source: SpesaViva operations manual in Italian, ${parola} ${titoli}.`;
 }
 
-module.exports = { separaBozza, separaFonti, togliDomandaFinale, aggiungiFonteUfficiale };
+// Nota fissa quando il data agent ha fermato il codice dell'analisi per un limite (tempo, memoria...):
+// la aggiunge il codice, nella lingua della conversazione, perché il modello potrebbe non riferirlo
+const NOTA_CODICE_FERMATO = {
+  it: "Nota: una parte del calcolo è stata interrotta perché superava i limiti di tempo o di risorse del servizio, quindi la risposta potrebbe essere incompleta.",
+  en: "Note: part of the calculation was stopped because it exceeded the service's time or resource limits, so the answer may be incomplete.",
+};
+
+function aggiungiNotaCodiceFermato(testo, lingua) {
+  return `${testo}\n\n${NOTA_CODICE_FERMATO[lingua] ?? NOTA_CODICE_FERMATO.it}`;
+}
+
+module.exports = {
+  separaBozza, separaFonti, togliDomandaFinale, aggiungiFonteUfficiale, aggiungiNotaCodiceFermato, NOTA_CODICE_FERMATO,
+};

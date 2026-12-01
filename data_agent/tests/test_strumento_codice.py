@@ -349,8 +349,8 @@ def test_analisi_con_codice_fermato_dall_endpoint(client, monkeypatch, caplog):
         r = chiedi(client, monkeypatch, [["while True:\n    pass"], "Il calcolo era troppo pesante."], id_richiesta)
     assert r.status_code == 200
     dati = r.json()
-    # L'utente riceve un messaggio chiaro, e il back end non salva la risposta in cache
-    assert dati["risposta"] == "Il calcolo era troppo pesante.\n\n" + app.NOTA_CODICE_FERMATO
+    # codice_fermato: il back end aggiunge la nota per l'utente (nella sua lingua) e non salva in cache
+    assert dati["risposta"] == "Il calcolo era troppo pesante."
     assert dati["codice_fermato"] is True
     assert dati["codice"] == "while True:\n    pass"  # "Come l'ho calcolato" mostra comunque il codice
     avvisi = [x for x in caplog.records if getattr(x, "limite", None)]

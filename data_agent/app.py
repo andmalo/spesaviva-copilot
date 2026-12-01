@@ -120,8 +120,6 @@ VALORI_RISERVATI = sorted(
 MESSAGGIO_BLOCCATO = ("La risposta è stata bloccata perché conteneva informazioni riservate. "
                       "Riformula la domanda sui dati del negozio.")
 MESSAGGIO_OCCUPATO = "Il servizio sta già facendo un'altra analisi dei dati: riprova tra poco."
-NOTA_CODICE_FERMATO = ("Nota: una parte del calcolo è stata interrotta perché superava i limiti di tempo o di "
-                       "risorse del servizio, quindi la risposta potrebbe essere incompleta.")
 MESSAGGIO_DATI_ALTERATI = ("L'analisi è stata scartata: il codice eseguito ha modificato i dati del servizio, "
                            "che sono stati ricaricati. Riprova la domanda.")
 
@@ -443,8 +441,10 @@ def esegui_analisi(domanda: str, percorso_grafico: Path, scenario: dict,
     dal filtro sui dati riservati e non contiene più il blocco del grafico, che se valido è stato
     disegnato in percorso_grafico. Il codice scritto dall'agente gira in un processo separato
     (esecutore.py), avviato subito: si prepara mentre il modello scrive il primo codice. Il limite
-    scattato (tempo, memoria...) è None se il codice non è stato fermato; se c'è, in fondo alla
-    risposta si aggiunge una nota per l'utente. Le eccezioni di OpenAI risalgono al chiamante.
+    scattato (tempo, memoria...) è None se il codice non è stato fermato; se c'è, /analizza lo
+    segnala con codice_fermato e il back end aggiunge una nota per l'utente nella lingua della
+    conversazione (la risposta del data agent la riceve il modello dell'orchestratore, non l'utente).
+    Le eccezioni di OpenAI risalgono al chiamante.
     """
     contatore = UsageMetadataCallbackHandler()
     chiamate = ContaChiamate()
@@ -498,10 +498,7 @@ def esegui_analisi(domanda: str, percorso_grafico: Path, scenario: dict,
         return MESSAGGIO_BLOCCATO, token, None, limite
 
     codice = codice_eseguito(risultato.get("intermediate_steps") or [])
-    testo = grafico_dalla_risposta(testo, percorso_grafico)
-    if limite:
-        testo = f"{testo}\n\n{NOTA_CODICE_FERMATO}"
-    return testo, token, codice, limite
+    return grafico_dalla_risposta(testo, percorso_grafico), token, codice, limite
 
 
 # ---------------------------------------------------------------------------

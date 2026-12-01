@@ -8,7 +8,9 @@ const { MESSAGGI_IN_MEMORIA, MAX_ITERAZIONI, MAX_TOKEN_RISPOSTA, TIMEOUT_OPENAI_
 const { RichiestaAnnullata, ErroreUtente, erroreOpenAI } = require("./errori");
 const { controllaTettoGiornaliero, prenotaChiamate, aggiungiTokenOggi } = require("./limiti");
 const { STRUMENTI, STRUMENTI_SENZA_PARAMETRI, STRUMENTI_CON_PERIODO, CHIAMATE_MASSIME_DATA_AGENT } = require("./strumenti");
-const { separaBozza, separaFonti, togliDomandaFinale, aggiungiFonteUfficiale } = require("./testo_risposte");
+const {
+  separaBozza, separaFonti, togliDomandaFinale, aggiungiFonteUfficiale, aggiungiNotaCodiceFermato,
+} = require("./testo_risposte");
 const { dateScenario, DateNonDisponibili } = require("./date_scenario");
 const { logger, taglia, aggiungiTokenRichiesta } = require("./log");
 
@@ -94,6 +96,8 @@ function leggiPeriodo(argomentiJson) {
 
 // Motivo per cui una risposta non va nella cache (routes/chat.js). È un Symbol: non finisce nel JSON per il front end.
 const NON_IN_CACHE = Symbol("nonInCache");
+// Il data agent ha fermato il codice di un'analisi per un limite: nota fissa in fondo alla risposta
+const CODICE_FERMATO = Symbol("codiceFermato");
 
 /**
  * Perché questa risposta non si può salvare in cache, oppure null se si può:
@@ -190,7 +194,10 @@ async function eseguiStrumento(chiamata, esito, segnale, scenario) {
   if (segnale.aborted) throw new RichiestaAnnullata();
   if (risultato.errore) esito[NON_IN_CACHE] ??= "errore di uno strumento";
   if (risultato.bloccata) esito[NON_IN_CACHE] ??= "bloccata dal filtro";
-  if (risultato.codiceFermato) esito[NON_IN_CACHE] ??= "codice fermato da un limite";
+  if (risultato.codiceFermato) {
+    esito[NON_IN_CACHE] ??= "codice fermato da un limite";
+    esito[CODICE_FERMATO] = true;
+  }
 
   // Token del data agent: contano nella risposta e nel tetto giornaliero
   if (risultato.token) {
@@ -226,6 +233,8 @@ function completaRisposta(testoFinale, esito, lingua) {
   if (esito.riconoscimenti.length > 0) esito.bozza_riconoscimento = bozza;
   // Niente domanda finale che offre altro; in inglese la fonte ufficiale (manuale in italiano) la aggiunge il codice
   esito.risposta = aggiungiFonteUfficiale(togliDomandaFinale(testo), lingua, esito.sezioni_consultate);
+  // Codice dell'analisi fermato da un limite: l'utente lo deve sapere, nella sua lingua
+  if (esito[CODICE_FERMATO]) esito.risposta = aggiungiNotaCodiceFermato(esito.risposta, lingua);
   return esito;
 }
 
