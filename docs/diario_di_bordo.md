@@ -799,3 +799,39 @@
   back end in completaRisposta, nella lingua della conversazione
   (italiano o inglese), come la fonte ufficiale in inglese. Test nel
   back end per le due lingue e per l'assenza della nota senza limiti.
+- Parte 4, misure (data_agent/benchmark/misura_analisi.py e
+  processo_analisi.py; risultati in risultati_analisi.json, riportati in
+  docs/benchmark.md). /analizza prima (commit d5f6fd0) e dopo, analisi
+  tipica con 3 chiamate al modello e 2 passi di codice, finto OpenAI che
+  risponde subito (caso peggiore) o dopo 2 s per risposta (un'ipotesi).
+  Risposte di prima e dopo identiche.
+
+  | | Prima | Dopo | Differenza |
+  |---|---:|---:|---:|
+  | PC, modello subito | 96 ms | 394 ms | +0,3 s |
+  | PC, 2 s per risposta | 6,10 s | 6,12 s | +0,02 s |
+  | Docker 0,1 CPU, modello subito | 1,0 s | 7,3 s | +6,3 s |
+  | Docker 0,1 CPU, 2 s per risposta | 6,5 s | 10,2 s | +3,7 s |
+
+  Sul PC l'avvio del processo si nasconde quasi tutto dietro l'attesa
+  del modello; con 0,1 CPU solo in parte.
+- Memoria: memory.peak del contenitore arrivava a 512 MB anche prima
+  della modifica (334, 446 e 512 MB nei tre avvii), perché comprende la
+  cache dei file: non dice quanta memoria usano i processi. Misura a
+  parte: memoria dei processi senza cache (anon di memory.stat,
+  campionata ogni mezzo secondo) 300 MB prima e 338 MB dopo; nessun
+  processo chiuso dal kernel (oom_kill 0), ma dopo il contenitore è
+  arrivato al limite 1.038 volte (il kernel libera la cache dei file e
+  le librerie si rileggono dal disco, che spiega una parte del
+  rallentamento in Docker). Per questo una sola analisi alla volta.
+- Problemi durante le misure: la prima esecuzione era a batteria
+  (numeri scartati; ora lo script si ferma se manca l'alimentatore); due
+  esecuzioni si sono fermate in Docker (cartella di ChromaDB riusata
+  mentre Docker la teneva ancora, poi un contenitore che non è diventato
+  pronto) perdendo le misure fatte. Ora lo script usa una cartella nuova
+  per ogni avvio, salva i risultati dopo ogni passo, stampa i log di un
+  contenitore che non parte e lo riprova una volta.
+- README: costi nella sezione sulla protezione dei dati; tra i limiti
+  noti back end, ChromaDB e avvia.mjs che girano come root; sviluppi
+  futuri: interfaccia SQL in sola lettura se l'agente interrogasse
+  DuckDB, e utenti non privilegiati anche per back end e ChromaDB.

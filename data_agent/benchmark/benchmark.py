@@ -563,6 +563,63 @@ def sezione_docker() -> list[str]:
     return righe + [""]
 
 
+RISULTATI_ANALISI = Path(__file__).resolve().parent / "risultati_analisi.json"
+
+
+def sezione_analisi() -> list[str]:
+    """/analizza prima e dopo il processo separato per il codice del pandas agent (misura_analisi.py)."""
+    if not RISULTATI_ANALISI.exists():
+        return []
+    dati = json.loads(RISULTATI_ANALISI.read_text(encoding="utf-8"))
+    ms = lambda s: f"{numero(s * 1000)} ms"  # noqa: E731
+    differenza = lambda p, d: f"{'+' if d >= p else ''}{numero((d - p) * 1000)} ms"  # noqa: E731
+    righe = [
+        "## /analizza: codice del pandas agent nel processo separato", "",
+        f"Misurato da `data_agent/benchmark/misura_analisi.py` il {dati['data']}, con i dati attuali (1×). **Prima**: "
+        f"commit `{dati['commit_prima']}`, il codice scritto dall'agente gira nel processo del data agent. **Dopo**: "
+        "il codice gira in un processo separato (`esecutore.py`), avviato all'inizio dell'analisi. Un'analisi tipica: "
+        f"{dati['chiamate_al_modello']} chiamate al modello e {dati['passi_di_codice']} passi di codice, con un finto "
+        "OpenAI (nessuna chiamata vera). Due condizioni: il finto modello risponde subito (si vede tutto il costo in "
+        f"più, caso peggiore) oppure dopo {numero(dati['ritardi_s'][-1])} s per ogni risposta (un'ipotesi realistica: "
+        "l'avvio del processo si sovrappone all'attesa della prima risposta). Le risposte di prima e dopo sono "
+        "identiche.", "",
+        "| Dove | Modello | Prima | Dopo | Differenza |", "|---|---|---:|---:|---:|",
+    ]
+    luoghi = [("pc", f"PC ({dati['giri']} processi per versione a rotazione, {dati['analisi_pc']} analisi ciascuno)")]
+    if "docker" in dati:
+        luoghi.append(("docker", f"Docker, 512 MB e 0,1 CPU ({dati['giri']} avvii per versione, "
+                                 f"{dati['analisi_docker']} analisi ciascuno)"))
+    for chiave, nome in luoghi:
+        for ritardo in dati["ritardi_s"]:
+            r = f"{ritardo:g}"
+            if chiave == "pc":
+                p, d = dati["pc"][r]["prima"]["mediana_s"], dati["pc"][r]["dopo"]["mediana_s"]
+            else:
+                p, d = (dati["docker"][v]["tempi"][r]["mediana_s"] for v in ("prima", "dopo"))
+            modello = "risponde subito" if ritardo == 0 else f"{numero(ritardo)} s per risposta"
+            righe.append(f"| {nome} | {modello} | {ms(p)} | {ms(d)} | **{differenza(p, d)}** |")
+    if "docker" in dati:
+        p, d = dati["docker"]["prima"], dati["docker"]["dopo"]
+        picchi = lambda v: ", ".join(f"{numero(x)} MB" for x in dati["docker"][v]["picchi_mb"])  # noqa: E731
+        righe += ["", f"Avvio del contenitore: prima {numero(p['avvio_s'])} s, dopo {numero(d['avvio_s'])} s (mediana). "
+                      f"`memory.peak` del contenitore dopo l'avvio e {2 * dati['analisi_docker']} analisi, avvio per "
+                      f"avvio: prima {picchi('prima')}; dopo {picchi('dopo')}. **Questo numero non dice quanta memoria "
+                      "usano i processi**: comprende la cache dei file (librerie lette dal disco), che il kernel "
+                      "libera quando serve, e arriva al limite di 512 MB anche prima della modifica."]
+    if "docker_memoria" in dati:
+        p, d = dati["docker_memoria"]["prima"], dati["docker_memoria"]["dopo"]
+        uccisi = lambda m: m["eventi"].get("oom_kill", 0)  # noqa: E731
+        righe += ["", "Per questo una misura a parte, un avvio per versione con le stesse analisi: la memoria dei "
+                      "processi senza la cache dei file (`anon` di `memory.stat`, campionata ogni mezzo secondo) e "
+                      "gli eventi di memoria del contenitore (`memory.events`).", "",
+                  "| | Prima | Dopo |", "|---|---:|---:|",
+                  f"| Memoria dei processi, massimo (anon) | {numero(p['anon_picco_mb'])} MB | {numero(d['anon_picco_mb'])} MB |",
+                  f"| Processi chiusi dal kernel per memoria (`oom_kill`) | {uccisi(p)} | {uccisi(d)} |",
+                  f"| Volte al limite di memoria (`max`) | {numero(p['eventi'].get('max', 0))} | {numero(d['eventi'].get('max', 0))} |",
+                  f"| Analisi con il codice fermato da un limite | {p['codice_fermato']} | {d['codice_fermato']} |"]
+    return righe + [""]
+
+
 def disegna_grafico_endpoint(risultati: list[dict]) -> None:
     """Un pannello per endpoint: tempo prima e dopo DuckDB, per dimensione."""
     righe = [r["righe_csv"] for r in risultati]
@@ -914,6 +971,7 @@ def scrivi_documento(risultati: list[dict], sistema: dict, ripetizioni: int, dur
               ""]
     righe += sezione_versioni(risultati, ripetizioni)
     righe += sezione_docker()
+    righe += sezione_analisi()
     righe += ["## Operazioni del codice attuale: tempo (mediana)", ""]
     righe += ["Mediana delle ripetizioni; tra parentesi il minimo e il massimo.", ""]
     righe += tabella(risultati, "secondi", 3, "s")

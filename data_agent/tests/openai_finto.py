@@ -13,7 +13,7 @@ Uso nei test:
         finto.richieste   # corpi JSON ricevuti, in ordine
 
 Uso come programma (prova di isolamento in Docker):
-    python openai_finto.py --porta 9999 --codice FILE --registro FILE_JSON
+    python openai_finto.py --porta 9999 --codice FILE [--registro FILE_JSON] [--ritardo SECONDI]
 """
 
 import argparse
@@ -40,10 +40,14 @@ def risposta_api(passo, numero: int, modello: str) -> dict:
 
 
 class FintoOpenAI:
-    def __init__(self, copione: list, porta: int = 0, registro: str | None = None):
+    def __init__(self, copione: list, porta: int = 0, registro: str | None = None, ritardo_s: float = 0):
+        """copione: un elemento per passo dell'analisi. Il passo si sceglie dai messaggi della richiesta
+        (quante risposte del modello contiene già), così lo stesso finto serve più analisi, anche insieme.
+        ritardo_s: attesa prima di ogni risposta, per simulare il tempo del modello vero."""
         self.copione = list(copione)
         self.richieste: list[dict] = []
         self.registro = registro
+        self.ritardo_s = ritardo_s
         finto = self
 
         class Gestore(BaseHTTPRequestHandler):
@@ -53,7 +57,10 @@ class FintoOpenAI:
                 if finto.registro:
                     with open(finto.registro, "w", encoding="utf-8") as file:
                         json.dump(finto.richieste, file, ensure_ascii=False)
-                passo = finto.copione.pop(0) if finto.copione else "Fine del copione."
+                if finto.ritardo_s:
+                    time.sleep(finto.ritardo_s)
+                gia_risposto = sum(1 for m in corpo.get("messages", []) if m.get("role") == "assistant")
+                passo = finto.copione[min(gia_risposto, len(finto.copione) - 1)]
                 risposta = risposta_api(passo, len(finto.richieste), corpo.get("model", "finto"))
                 if corpo.get("stream"):
                     self._invia_a_pezzi(risposta, (corpo.get("stream_options") or {}).get("include_usage"))
@@ -102,11 +109,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Finto OpenAI: esegue un codice e poi risponde")
     parser.add_argument("--porta", type=int, required=True)
     parser.add_argument("--codice", required=True, help="file con il codice da far eseguire all'agente")
-    parser.add_argument("--registro", required=True, help="file JSON dove salvare le richieste ricevute")
+    parser.add_argument("--registro", help="file JSON dove salvare le richieste ricevute")
+    parser.add_argument("--ritardo", type=float, default=0, help="secondi di attesa prima di ogni risposta")
     argomenti = parser.parse_args()
     with open(argomenti.codice, encoding="utf-8") as file:
         codice = file.read()
-    finto = FintoOpenAI([[codice], "Prova terminata."], porta=argomenti.porta, registro=argomenti.registro)
+    # Un file con più passi: blocchi separati da una riga "# --- passo ---"
+    passi = [[blocco.strip()] for blocco in codice.split("# --- passo ---") if blocco.strip()]
+    finto = FintoOpenAI(passi + ["Prova terminata."], porta=argomenti.porta, registro=argomenti.registro,
+                        ritardo_s=argomenti.ritardo)
     finto._server.serve_forever()
 
 

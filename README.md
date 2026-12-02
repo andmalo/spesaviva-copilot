@@ -307,14 +307,31 @@ Limiti del processo, configurabili nel `.env` (tra parentesi il valore predefini
 | `ESECUTORE_MAX_CARATTERI` (10000) | risultato restituito all'agente: oltre si taglia, con una nota in fondo |
 
 Su Linux in più nessuna scrittura di file (`RLIMIT_FSIZE` a 0). Se un limite scatta il processo
-si chiude, l'agente riceve un messaggio chiaro, in fondo alla risposta c'è una nota per
-l'utente, la risposta non va in cache e nel log c'è un warning con il `requestId` e il limite.
+si chiude, l'agente riceve un messaggio chiaro, il back end aggiunge in fondo alla risposta una
+nota per l'utente nella lingua della conversazione (italiano o inglese), la risposta non va in
+cache e nel log del data agent c'è un warning con il `requestId` e il limite.
 
 **Un'analisi alla volta** (`ANALISI_IN_CONTEMPORANEA`, predefinito 1): con 512 MB due processi
 al limite di memoria potrebbero superare il tetto del contenitore. Le altre analisi aspettano
 in coda fino a `ANALISI_ATTESA_MAX_S` secondi (predefinito 30), poi ricevono "servizio occupato,
 riprova tra poco" (503). Briefing, soglie e confronto non passano dalla coda. Su un'istanza con
 più memoria si può alzare.
+
+Quanto costa (`/analizza` con un finto OpenAI, analisi tipica con 3 chiamate al modello e 2 passi
+di codice, dettagli in [docs/benchmark.md](docs/benchmark.md)):
+
+| | Prima | Dopo | Differenza |
+|---|---:|---:|---:|
+| PC, modello che risponde subito (caso peggiore) | 96 ms | 394 ms | +0,3 s |
+| PC, 2 s per risposta del modello | 6,10 s | 6,12 s | +0,02 s |
+| Docker 512 MB e 0,1 CPU, modello che risponde subito | 1,0 s | 7,3 s | **+6,3 s** |
+| Docker 512 MB e 0,1 CPU, 2 s per risposta del modello | 6,5 s | 10,2 s | **+3,7 s** |
+| Docker, memoria dei processi (senza la cache dei file) | 300 MB | 338 MB | +38 MB |
+
+Con 0,1 CPU l'attesa del modello nasconde solo in parte l'avvio del processo (import di pandas).
+In Docker nessun processo è stato chiuso per mancanza di memoria, ma con il processo separato il
+contenitore arriva al limite di 512 MB e il kernel libera la cache dei file (le librerie si
+rileggono dal disco, che rallenta): è il motivo per cui le analisi sono una alla volta.
 
 In Docker, con l'immagine di produzione, il codice eseguito dal processo separato ha provato a
 leggere `/proc/<pid>/environ` e `/proc/<pid>/mem` di tutti i processi del contenitore: nessuno è
@@ -337,7 +354,11 @@ Limiti da conoscere:
 - **matplotlib** nel processo separato può fallire (non può scrivere la sua cache): il prompt
   chiede comunque all'agente di non disegnare, i grafici li disegna il servizio;
 - il processo separato gira con lo stesso utente del data agent (cambiarlo richiederebbe di
-  avviare il data agent come root).
+  avviare il data agent come root);
+- nel contenitore `avvia.mjs`, il back end e ChromaDB girano come **root** (solo il data agent e
+  il processo separato hanno l'utente `agente`): il codice dell'agente non li può leggere, ma un
+  difetto in uno di questi servizi avrebbe i permessi di root nel contenitore (tra gli
+  [sviluppi futuri](#sviluppi-futuri)).
 
 ### Il tetto giornaliero di token: dove sta il contatore
 
@@ -433,7 +454,11 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
 
 ## Sviluppi futuri
 
-- Codice scritto dal pandas agent eseguito in un ambiente isolato, separato dal servizio (vedi
+- Interfaccia SQL in sola lettura se l'agente interrogasse DuckDB direttamente: connessione
+  read-only, solo SELECT, tempo massimo per query, limite sulle righe e sulla dimensione del
+  risultato.
+- Far girare anche back end e ChromaDB con utenti non privilegiati (oggi, con `avvia.mjs`,
+  girano come root; vedi
   [Protezione dei dati dal codice scritto dall'agente](#protezione-dei-dati-dal-codice-scritto-dallagente)).
 - Somme del confronto tra negozi in SQL (più veloce a 100×, ma con possibili differenze
   all'ultimo centesimo): oggi DuckDB seleziona le righe e le somme restano in pandas, per avere

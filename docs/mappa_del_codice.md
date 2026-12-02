@@ -301,6 +301,10 @@ SQLite. Riporta anche la prova in Docker (`risultati_docker.json`). Scrive `docs
   0,1 CPU: tempo fino a `/api/health` ok, `memory.peak` del contenitore dopo l'avvio e dopo alcune
   richieste agli strumenti fissi, dimensione dell'immagine. ChromaDB già indicizzato montato nel
   contenitore e chiave finta: nessuna chiamata a OpenAI. Scrive `risultati_docker.json`.
+- `misura_analisi.py` e `processo_analisi.py`: `/analizza` prima (commit `d5f6fd0`, codice dell'agente nel
+  processo del data agent) e dopo (processo separato), con il finto OpenAI che risponde subito o dopo 2 s;
+  sul PC (un processo per versione, a rotazione) e in Docker con 512 MB e 0,1 CPU, con il picco di memoria
+  del contenitore. Si ferma se il PC è a batteria. Scrive `risultati_analisi.json`, riportato da benchmark.py.
 - `piena_velocita.py`: `disattiva_ecoqos()` chiede a Windows di non rallentare il processo (EcoQoS, che
   sposta i processi lunghi sui core lenti); la chiamano benchmark.py e i processi figli.
 - `query_motori.py`: le stesse query in pandas (copia per richiesta, come `app.py` prima di DuckDB e oggi
