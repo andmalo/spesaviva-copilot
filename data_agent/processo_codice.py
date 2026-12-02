@@ -10,14 +10,17 @@ Protocollo (messaggi con 4 byte di lunghezza davanti):
 - dal data agent: pickle. Il primo messaggio è il DataFrame dell'analisi; poi una stringa di codice per
   ogni esecuzione. Il pickle va solo in questa direzione: lo crea il servizio, il processo lo legge.
 - verso il data agent: JSON, mai pickle (il data agent non deve ricostruire oggetti creati da codice
-  non fidato). {"esito": "pronto"} quando i dati sono caricati, poi {"esito": "ok", "uscita": testo,
-  "lunghezza": n} per ogni esecuzione.
+  non fidato). {"esito": "pronto", "limiti": {...}} quando i dati sono caricati, poi {"esito": "ok",
+  "uscita": testo, "lunghezza": n} per ogni esecuzione.
 Il canale verso il data agent è una copia privata dello standard output: lo standard output vero va
 su /dev/null, così le stampe del codice non possono rompere il protocollo.
 
-Limiti (Linux, modulo resource): memoria virtuale, tempo di CPU, nessuna scrittura di file. Se la
-memoria finisce il processo esce con il codice USCITA_MEMORIA; CPU e file chiudono il processo con i
-segnali SIGXCPU e SIGXFSZ. Il data agent riconosce l'uscita e restituisce all'agente un messaggio chiaro.
+Limiti (Linux, modulo resource): memoria virtuale, tempo di CPU, nessuna scrittura di file, chiusura se
+il data agent muore. Se la memoria finisce il processo esce con il codice USCITA_MEMORIA; CPU e file
+chiudono il processo con i segnali SIGXCPU e SIGXFSZ. Il data agent riconosce l'uscita e restituisce
+all'agente un messaggio chiaro. Un limite che il sistema non permette non ferma il processo: si va avanti
+senza, e lo stato dei limiti lo dice. Con `--verifica` dopo i limiti il processo li applica, stampa lo
+stato (JSON) ed esce: lo usa il data agent all'avvio per la riga di log.
 """
 
 import ast
@@ -33,25 +36,60 @@ USCITA_MEMORIA = 3
 _INTESTAZIONE = struct.Struct(">I")
 
 
-def applica_limiti(limiti: dict) -> None:
-    """Limiti del processo (solo Linux): memoria virtuale, CPU, file; chiusura se il data agent muore."""
-    if not sys.platform.startswith("linux"):
-        return
-    import resource
+LIMITI_DEL_PROCESSO = ("memoria", "cpu", "file", "chiusura_con_il_data_agent")
+
+
+def applica_limiti(limiti: dict, risorse=None, prctl=None, segnali=None, linux: bool | None = None) -> dict:
+    """Limiti del processo (solo Linux): memoria virtuale, CPU, nessun file; chiusura se il data agent
+    muore (PR_SET_PDEATHSIG). Ognuno si applica da solo: se il sistema non lo permette si va avanti
+    senza (restano i timeout del data agent) e lo stato lo dice. Restituisce {limite: "attivo" oppure
+    "non attivo: motivo"}. risorse (il modulo resource), prctl, segnali (il modulo signal) e linux si
+    passano solo nei test."""
+    if linux is None:
+        linux = sys.platform.startswith("linux")
+    if not linux:
+        return {nome: "non attivo: solo Linux" for nome in LIMITI_DEL_PROCESSO}
+    stato = {}
+    try:
+        if risorse is None:
+            import resource as risorse
+    except ImportError as errore:
+        return {nome: f"non attivo: {errore}" for nome in LIMITI_DEL_PROCESSO}
+    if segnali is None:
+        import signal as segnali
+
+    def prova(nome: str, applica) -> None:
+        try:
+            applica()
+            stato[nome] = "attivo"
+        except (ValueError, OSError, AttributeError) as errore:
+            stato[nome] = f"non attivo: {type(errore).__name__}: {errore}"
+
     memoria = limiti["memoria_mb"] * 1024 * 1024
-    resource.setrlimit(resource.RLIMIT_AS, (memoria, memoria))
-    resource.setrlimit(resource.RLIMIT_CPU, (limiti["cpu_s"], limiti["cpu_s"] + 1))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))  # nessun file con contenuto
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    import signal
-    # Python all'avvio ignora SIGXFSZ: la scrittura fallirebbe in silenzio (file vuoto, nessun avviso).
-    # Con il comportamento di default il processo si chiude e il data agent lo riferisce all'agente.
-    signal.signal(signal.SIGXFSZ, signal.SIG_DFL)
-    try:  # se il data agent muore, questo processo riceve SIGKILL (PR_SET_PDEATHSIG)
-        import ctypes
-        ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0)
-    except (OSError, AttributeError):
+    prova("memoria", lambda: risorse.setrlimit(risorse.RLIMIT_AS, (memoria, memoria)))
+    prova("cpu", lambda: risorse.setrlimit(risorse.RLIMIT_CPU, (limiti["cpu_s"], limiti["cpu_s"] + 1)))
+
+    def nessun_file():
+        risorse.setrlimit(risorse.RLIMIT_FSIZE, (0, 0))  # nessun file con contenuto
+        # Python all'avvio ignora SIGXFSZ: la scrittura fallirebbe in silenzio (file vuoto, nessun avviso).
+        # Con il comportamento di default il processo si chiude e il data agent lo riferisce all'agente.
+        segnali.signal(segnali.SIGXFSZ, segnali.SIG_DFL)
+    prova("file", nessun_file)
+    try:
+        risorse.setrlimit(risorse.RLIMIT_CORE, (0, 0))  # niente file di core: solo per pulizia, non è un limite
+    except (ValueError, OSError, AttributeError):
         pass
+
+    def chiusura_con_il_data_agent():  # se il data agent muore, questo processo riceve SIGKILL
+        funzione = prctl
+        if funzione is None:
+            import ctypes
+            funzione = ctypes.CDLL(None, use_errno=True).prctl
+        if funzione(1, segnali.SIGKILL, 0, 0, 0) != 0:  # 1 = PR_SET_PDEATHSIG
+            import ctypes
+            raise OSError(ctypes.get_errno(), "prctl(PR_SET_PDEATHSIG) rifiutata")
+    prova("chiusura_con_il_data_agent", chiusura_con_il_data_agent)
+    return stato
 
 
 def leggi_esattamente(flusso, n: int) -> bytes:
@@ -122,7 +160,11 @@ def in_testo(risultato) -> str:
 
 def main() -> None:
     limiti = json.loads(sys.argv[1])
-    applica_limiti(limiti)
+    stato_limiti = applica_limiti(limiti)
+    if "--verifica" in sys.argv[2:]:
+        # Verifica all'avvio del data agent: quali limiti il sistema permette (senza dati né pandas)
+        sys.stdout.write(json.dumps(stato_limiti, ensure_ascii=False) + "\n")  # al data agent, non un log
+        return
     # Canale privato verso il data agent; lo standard output vero (fd 1) va su /dev/null
     canale = os.fdopen(os.dup(1), "wb")
     nullo = os.open(os.devnull, os.O_WRONLY)
@@ -132,7 +174,7 @@ def main() -> None:
     try:
         df = ricevi(entrata)  # importa pandas e numpy mentre ricostruisce il DataFrame
         globali, locali = {}, {"df": df}
-        invia(canale, {"esito": "pronto"})
+        invia(canale, {"esito": "pronto", "limiti": stato_limiti})
         while True:
             try:
                 codice = ricevi(entrata)

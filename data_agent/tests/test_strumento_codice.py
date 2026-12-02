@@ -313,6 +313,64 @@ def test_memoria_del_data_agent_non_leggibile_dal_processo_separato(servizio, mo
     assert json.loads(uscita) == {"environ": "PermissionError", "mem": "PermissionError"}
 
 
+def test_protezione_della_memoria_non_permessa_non_ferma_il_servizio():
+    """Se il sistema rifiuta PR_SET_DUMPABLE (o prctl non esiste) il servizio parte comunque, e lo dice."""
+    def rifiutata(*argomenti):
+        return -1
+
+    def assente(*argomenti):
+        raise AttributeError("prctl non disponibile")
+
+    assert app.memoria_non_ispezionabile(linux=True, prctl=rifiutata).startswith(
+        "non attivo: prctl(PR_SET_DUMPABLE) rifiutata")
+    assert app.memoria_non_ispezionabile(linux=True, prctl=assente) == "non attivo: AttributeError: prctl non disponibile"
+    assert app.memoria_non_ispezionabile(linux=True, prctl=lambda *a: 0) == "attivo"
+    assert app.memoria_non_ispezionabile(linux=False) == "non attivo: solo Linux"
+    atteso = "attivo" if sys.platform.startswith("linux") else "non attivo: solo Linux"
+    assert app.PROTEZIONE_MEMORIA == atteso
+
+
+TUTTI_ATTIVI = dict.fromkeys(("memoria", "cpu", "file", "chiusura_con_il_data_agent"), "attivo")
+
+
+def test_riga_di_log_dei_limiti_limite_per_limite(monkeypatch, caplog):
+    monkeypatch.setattr(app, "PROTEZIONE_MEMORIA", "attivo")
+    monkeypatch.setattr(app, "verifica_limiti", lambda limiti: dict(TUTTI_ATTIVI))
+    with caplog.at_level(logging.INFO, logger="data_agent"):
+        app.registra_limiti(app.Limiti())
+    riga = caplog.records[-1]
+    assert riga.levelno == logging.INFO and riga.limiti_non_attivi == []
+    assert ("timeout 20 s per esecuzione: attivo; timeout 60 s per analisi: attivo; output massimo 10000 caratteri: "
+            "attivo; memoria 256 MB: attivo; CPU 20 s: attivo; nessuna scrittura di file: attivo; chiusura se il data "
+            "agent muore: attivo; memoria del data agent protetta (PR_SET_DUMPABLE): attivo") in riga.getMessage()
+
+    # Un limite che il sistema non permette: warning, con il motivo, e il servizio va avanti
+    monkeypatch.setattr(app, "verifica_limiti",
+                        lambda limiti: TUTTI_ATTIVI | {"memoria": "non attivo: ValueError: not allowed"})
+    monkeypatch.setattr(app, "PROTEZIONE_MEMORIA", "non attivo: prctl(PR_SET_DUMPABLE) rifiutata (errno 1)")
+    with caplog.at_level(logging.INFO, logger="data_agent"):
+        app.registra_limiti(app.Limiti())
+    riga = caplog.records[-1]
+    assert riga.levelno == logging.WARNING
+    assert riga.limiti_non_attivi == ["memoria", "memoria_del_data_agent_protetta"]
+    assert "memoria 256 MB: non attivo: ValueError: not allowed" in riga.getMessage()
+    assert "(PR_SET_DUMPABLE): non attivo: prctl(PR_SET_DUMPABLE) rifiutata (errno 1)" in riga.getMessage()
+
+
+def test_il_servizio_parte_anche_senza_nessun_limite_del_sistema(servizio, monkeypatch, caplog):
+    """Avvio vero del servizio (lifespan) con tutti i limiti del processo e la protezione della memoria non
+    permessi: risponde, e un'analisi funziona (restano i timeout)."""
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("OPENAI_MODEL", "modello-finto")
+    monkeypatch.setattr(app, "CARTELLA_GRAFICI", servizio)
+    monkeypatch.setattr(app, "PROTEZIONE_MEMORIA", "non attivo: prova")
+    monkeypatch.setattr(app, "verifica_limiti", lambda limiti: dict.fromkeys(TUTTI_ATTIVI, "non attivo: prova"))
+    with caplog.at_level(logging.WARNING, logger="data_agent"), TestClient(app.app) as client:
+        assert client.get("/health").status_code == 200
+        assert chiedi(client, monkeypatch, [["len(df)"], "Fatto."]).status_code == 200
+    assert any(getattr(r, "limiti_non_attivi", None) for r in caplog.records)
+
+
 # ---------------------------------------------------------------------------
 # 3. Dall'endpoint /analizza, con il finto OpenAI HTTP
 # ---------------------------------------------------------------------------

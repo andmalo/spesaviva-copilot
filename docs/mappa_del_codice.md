@@ -189,7 +189,8 @@ pandas agent e endpoint.
 - `esegui_analisi()`: crea il pandas agent (max 5 passi, timeout, nessun retry), filtra la risposta, estrae codice e grafico. Il codice dell'agente gira nel processo separato di un `Esecutore`, avviato prima della prima chiamata al modello; restituisce anche il limite scattato, che `/analizza` segnala con `codice_fermato`.
 - `StrumentoCodiceIsolato`: lo strumento `python_repl_ast` con la stessa definizione (nome, descrizione, parametri), ma `_run` manda il codice all'`Esecutore`; prende il posto di quello di LangChain in `agente.tools`.
 - `/analizza`: un'analisi alla volta (`POSTI_ANALISI`, `ANALISI_IN_CONTEMPORANEA`), le altre in coda fino a `ATTESA_MAX_ANALISI_S`, poi 503 `MESSAGGIO_OCCUPATO`; nella risposta `codice_fermato` (il back end non la salva in cache).
-- `memoria_non_ispezionabile()`: `PR_SET_DUMPABLE` a 0 all'avvio (Linux), così memoria e variabili del data agent non sono leggibili dal processo separato.
+- `memoria_non_ispezionabile()`: `PR_SET_DUMPABLE` a 0 all'avvio (Linux), così memoria e variabili del data agent non sono leggibili dal processo separato; restituisce "attivo" o "non attivo: motivo" e non fa mai cadere il servizio.
+- `registra_limiti()`: riga di log all'avvio con ogni limite "attivo" o "non attivo: motivo" (verificati con `verifica_limiti()`), warning se qualcosa non è attivo.
 - `nuova_copia_dati()`: copia nuova da bytes con controllo sha256, tagliata a "ieri" dello scenario; solo per il pandas agent (`/analizza`): gli strumenti fissi leggono da DuckDB.
 - `contiene_dati_riservati()`, `codice_eseguito()`: filtro dei segreti e codice per "Come l'ho calcolato".
 - La chiave OpenAI non va mai in `os.environ` (letta con `dotenv_values`).
@@ -235,10 +236,14 @@ la copia dei dati e conserva le variabili tra un passo e l'altro.
   timeout per esecuzione e totale, output oltre `max_caratteri` tagliato con una nota in fondo.
 - `Limiti.da_env()`: `ESECUTORE_TIMEOUT_S`, `ESECUTORE_TIMEOUT_TOTALE_S`, `ESECUTORE_CPU_S`,
   `ESECUTORE_MEMORIA_MB`, `ESECUTORE_MAX_CARATTERI`.
+- `verifica_limiti()`: all'avvio prova i limiti in un processo come quelli delle analisi (`--verifica`, senza
+  dati né pandas); `Limiti.descrizione()` li scrive limite per limite; `Esecutore.limiti_attivi`: lo stato
+  riferito da ogni processo quando è pronto.
 - `chiudi()` (anche con `with` e, se nessuno lo chiama, quando l'oggetto viene eliminato): chiude il processo,
   con i processi che ha avviato, e cancella la cartella.
 - `processo_codice.py`: limiti del modulo `resource` (solo Linux: memoria virtuale, CPU, nessuna scrittura
-  di file), `esegui()` copiata da `PythonAstREPLTool._run` e `in_testo()` da LangChain, così l'agente riceve
+  di file) e `PR_SET_DUMPABLE`, ognuno da solo in `applica_limiti()`: uno che il sistema non permette non
+  ferma il processo; `esegui()` copiata da `PythonAstREPLTool._run` e `in_testo()` da LangChain, così l'agente riceve
   lo stesso testo. Verso il data agent solo JSON, mai pickle.
 
 ### `database.py`

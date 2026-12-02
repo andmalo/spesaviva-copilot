@@ -835,3 +835,23 @@
   noti back end, ChromaDB e avvia.mjs che girano come root; sviluppi
   futuri: interfaccia SQL in sola lettura se l'agente interrogasse
   DuckDB, e utenti non privilegiati anche per back end e ChromaDB.
+- Prima del push, cosa succede se su Render un limite non è permesso:
+  - PR_SET_DUMPABLE si impostava all'import di app.py senza protezione:
+    un errore di ctypes o di prctl avrebbe impedito al data agent di
+    partire;
+  - nel processo separato, un setrlimit rifiutato faceva morire il
+    processo all'avvio: tutte le analisi sarebbero fallite;
+  - PR_SET_PDEATHSIG era protetto, ma l'esito si ignorava;
+  - la riga di log all'avvio deduceva i limiti dal sistema operativo,
+    senza provarli.
+  Correzione: ogni limite si applica da solo (applica_limiti in
+  processo_codice.py) e, se il sistema non lo permette, si va avanti
+  senza; memoria_non_ispezionabile restituisce "attivo" o "non attivo:
+  motivo" senza mai sollevare errori; all'avvio verifica_limiti prova i
+  limiti in un processo come quelli delle analisi (--verifica, senza
+  pandas: 0,07 s sul PC) e la riga di log li elenca uno per uno, a
+  livello warning se qualcosa non è attivo. Test con un sistema finto
+  che rifiuta alcuni limiti, con la protezione della memoria rifiutata e
+  con un avvio vero del servizio senza nessun limite: risponde e
+  un'analisi funziona. In Docker (immagine di produzione) la riga di log
+  vera dice "attivo" per tutti.

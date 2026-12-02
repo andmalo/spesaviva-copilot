@@ -311,6 +311,19 @@ si chiude, l'agente riceve un messaggio chiaro, il back end aggiunge in fondo al
 nota per l'utente nella lingua della conversazione (italiano o inglese), la risposta non va in
 cache e nel log del data agent c'è un warning con il `requestId` e il limite.
 
+All'avvio il data agent prova davvero i limiti in un processo come quelli delle analisi (pochi
+decimi di secondo) e scrive una riga di log con, limite per limite, "attivo" oppure "non attivo"
+con il motivo, compresa la protezione della memoria (`PR_SET_DUMPABLE`); livello warning se
+qualcosa non è attivo. Un limite che il sistema non permette non ferma il servizio: si va avanti
+senza, e restano i timeout. Su Render (come in Docker in locale) devono risultare tutti attivi:
+
+```
+codice del pandas agent in un processo separato: timeout 20 s per esecuzione: attivo; timeout 60 s
+per analisi: attivo; output massimo 10000 caratteri: attivo; memoria 256 MB: attivo; CPU 20 s: attivo;
+nessuna scrittura di file: attivo; chiusura se il data agent muore: attivo; memoria del data agent
+protetta (PR_SET_DUMPABLE): attivo; analisi in contemporanea 1, attesa massima in coda 30 s
+```
+
 **Un'analisi alla volta** (`ANALISI_IN_CONTEMPORANEA`, predefinito 1): con 512 MB due processi
 al limite di memoria potrebbero superare il tetto del contenitore. Le altre analisi aspettano
 in coda fino a `ANALISI_ATTESA_MAX_S` secondi (predefinito 30), poi ricevono "servizio occupato,
@@ -348,7 +361,7 @@ Limiti da conoscere:
 - **la rete non è bloccata**: il codice potrebbe aprire connessioni, ma non ha chiavi da
   mandare;
 - **su Windows** (sviluppo in locale) il modulo `resource` non esiste: valgono solo i due
-  timeout, senza limiti di memoria, CPU e file (il data agent lo scrive nel log all'avvio);
+  timeout, senza limiti di memoria, CPU e file;
 - con `RLIMIT_FSIZE` a 0 il codice può ancora creare **file vuoti** in cartelle scrivibili
   dall'utente `agente` (percorsi assoluti, per esempio `data_agent/charts`), ma non scriverci;
 - **matplotlib** nel processo separato può fallire (non può scrivere la sua cache): il prompt
@@ -457,6 +470,9 @@ Con chiamate reali a OpenAI (a pagamento, da eseguire solo quando serve):
 - Interfaccia SQL in sola lettura se l'agente interrogasse DuckDB direttamente: connessione
   read-only, solo SELECT, tempo massimo per query, limite sulle righe e sulla dimensione del
   risultato.
+- Solo su un'istanza con più memoria di quella gratuita di Render: un processo per il codice
+  pronto in anticipo (sostituito dopo ogni analisi), che toglie l'attesa dell'import di pandas
+  (oggi circa +3,7 s ad analisi con 0,1 CPU), e `ANALISI_IN_CONTEMPORANEA` maggiore di 1.
 - Far girare anche back end e ChromaDB con utenti non privilegiati (oggi, con `avvia.mjs`,
   girano come root; vedi
   [Protezione dei dati dal codice scritto dall'agente](#protezione-dei-dati-dal-codice-scritto-dallagente)).

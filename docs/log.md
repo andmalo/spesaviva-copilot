@@ -91,6 +91,9 @@ tutte le altre, comprese quelle rifiutate con un 4xx.
 | `scenario` | Scenario usato dall'endpoint, se ne usa uno. |
 | `token_ingresso`, `token_uscita` | Solo `/analizza`: token del pandas agent. |
 | `bloccata_dal_filtro` | Solo `/analizza`, solo se vero: la risposta conteneva informazioni riservate ed è stata sostituita. |
+| `codice_fermato` | Solo `/analizza`, solo se c'è: il limite che ha fermato il codice dell'agente (`timeout`, `timeout_totale`, `cpu`, `memoria`, `file`, `uscita`...). |
+| `occupato` | Solo `/analizza`, solo se vero: un'altra analisi era in corso e l'attesa in coda è finita (503). |
+| `dati_alterati` | Solo `/analizza`, solo se vero: l'impronta della tabella DuckDB non tornava dopo l'analisi (500). |
 
 Livello: `error` per 5xx, `debug` per `/health` e `/charts/...` riuscite, `info` per le altre. Il log
 di accesso di uvicorn è spento: questa riga lo sostituisce e in più ha il `requestId`.
@@ -139,6 +142,7 @@ servizi, hanno lo stesso `requestId`.
 | Livello | Messaggio | Campi | Quando |
 |---|---|---|---|
 | info | `Dati caricati: N righe dopo la pulizia` | — | All'avvio. |
+| info / warn | `codice del pandas agent in un processo separato: ...` | `limiti`, `limiti_non_attivi` | All'avvio: ogni limite del processo che esegue il codice dell'agente con "attivo" oppure "non attivo: motivo" (timeout, output, memoria, CPU, scrittura di file, chiusura se il data agent muore) e la protezione della memoria del data agent (`PR_SET_DUMPABLE`). I limiti del processo si provano davvero all'avvio. `warn` se qualcosa non è attivo (su Windows sempre: valgono solo i timeout); il servizio parte comunque. |
 | info | `pulizia periodica dei grafici avviata` / `fermata` | `intervallo_minuti` | Avvio e chiusura del servizio. |
 | info | `pulizia dei grafici completata` | `controllati`, `cancellati`, `errori`, `durata_ore` | A ogni giro (all'avvio e poi ogni `PULIZIA_GRAFICI_MINUTI`). |
 | info | `analisi completata` | `modello`, `chiamate`, `token_ingresso`, `token_cache`, `token_uscita` | Fine di ogni analisi del pandas agent. |
@@ -150,6 +154,9 @@ servizi, hanno lo stesso `requestId`.
 | warn | `Campo '...' ignorato nel grafico: ...` | — | Un campo della specifica del grafico non era una lista di etichette. |
 | warn | `Risposta bloccata dal filtro: conteneva informazioni riservate` | — | La risposta è stata sostituita dal messaggio di blocco. |
 | warn | `Codice dell'analisi non mostrato: conteneva informazioni riservate` | — | "Come l'ho calcolato" non mostra il codice. |
+| warn | `Codice dell'agente fermato: <limite>` | `limite` | Un limite del processo separato ha fermato il codice di un'analisi; il processo è chiuso. |
+| warn | `Analisi rifiutata: servizio occupato dopo N s di attesa in coda` | — | Un'altra analisi era in corso (`ANALISI_IN_CONTEMPORANEA`); risposta 503. |
+| warn | `Tabella DuckDB alterata durante un'analisi: dati ricaricati dal CSV, risposta scartata` | — | L'impronta della tabella non tornava dopo un'analisi (seconda difesa). |
 | error | `Dataset non valido, il data agent non parte. ...` | — | All'avvio: un controllo della validazione è fallito (con il motivo). |
 | error | `Dati in memoria alterati: ricaricati dal CSV` | — | L'impronta sha256 dei dati non tornava. |
 | error | `Analisi non riuscita` / `Briefing non riuscito` / `Controllo delle soglie non riuscito` / `Confronto tra negozi non riuscito` | tipo di errore | L'endpoint risponde con un errore. |

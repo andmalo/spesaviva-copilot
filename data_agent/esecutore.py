@@ -42,7 +42,7 @@ from pathlib import Path
 logger = logging.getLogger("data_agent")
 
 SCRIPT = Path(__file__).resolve().parent / "processo_codice.py"
-LIMITI_DEL_SISTEMA = sys.platform.startswith("linux")  # memoria, CPU e file: solo dove c'è il modulo resource
+
 USCITA_MEMORIA = 3  # come in processo_codice.py
 _INTESTAZIONE = struct.Struct(">I")
 
@@ -85,13 +85,41 @@ class Limiti:
             max_caratteri=valore("ESECUTORE_MAX_CARATTERI", d.max_caratteri, int),
         )
 
-    def descrizione(self) -> str:
-        """Per la riga di log all'avvio del servizio."""
-        testo = (f"timeout {self.timeout_s:g} s per esecuzione e {self.timeout_totale_s:g} s per analisi, "
-                 f"output massimo {self.max_caratteri} caratteri")
-        if LIMITI_DEL_SISTEMA:
-            return testo + f", CPU {self.cpu_s} s, memoria {self.memoria_mb} MB, nessuna scrittura di file"
-        return testo + "; limiti di memoria, CPU e file NON attivi su questo sistema (servono Linux e il modulo resource)"
+    def per_il_processo(self) -> dict:
+        """I limiti che applica il processo stesso (gli altri li controlla il data agent)."""
+        return {"memoria_mb": self.memoria_mb, "cpu_s": self.cpu_s, "max_caratteri": self.max_caratteri}
+
+    def descrizione(self, stato: dict) -> str:
+        """Per la riga di log all'avvio: ogni limite con "attivo" oppure "non attivo: motivo". I timeout e
+        l'output massimo li controlla il data agent, quindi sono sempre attivi; gli altri dipendono dal
+        sistema (stato: risultato di verifica_limiti)."""
+        return "; ".join([
+            f"timeout {self.timeout_s:g} s per esecuzione: attivo",
+            f"timeout {self.timeout_totale_s:g} s per analisi: attivo",
+            f"output massimo {self.max_caratteri} caratteri: attivo",
+            f"memoria {self.memoria_mb} MB: {stato['memoria']}",
+            f"CPU {self.cpu_s} s: {stato['cpu']}",
+            f"nessuna scrittura di file: {stato['file']}",
+            f"chiusura se il data agent muore: {stato['chiusura_con_il_data_agent']}",
+        ])
+
+
+LIMITI_VERIFICATI = ("memoria", "cpu", "file", "chiusura_con_il_data_agent")
+
+
+def verifica_limiti(limiti: Limiti) -> dict:
+    """Prova i limiti in un processo come quello delle analisi, ma senza dati né pandas (pochi decimi di
+    secondo): {limite: "attivo" oppure "non attivo: motivo"}. Se la prova stessa non riesce, ogni limite è
+    "non verificabile": il servizio parte comunque."""
+    with tempfile.TemporaryDirectory(prefix="esecutore_verifica_", ignore_cleanup_errors=True) as cartella:
+        try:
+            uscita = subprocess.run(
+                [sys.executable, "-I", "-B", str(SCRIPT), json.dumps(limiti.per_il_processo()), "--verifica"],
+                capture_output=True, text=True, timeout=60, cwd=cartella, env=ambiente_vuoto())
+            stato = json.loads(uscita.stdout.strip().splitlines()[-1])
+            return {nome: str(stato.get(nome, "non verificato")) for nome in LIMITI_VERIFICATI}
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError, AttributeError) as errore:
+            return {nome: f"non verificabile: {type(errore).__name__}" for nome in LIMITI_VERIFICATI}
 
 
 def ambiente_vuoto() -> dict:
@@ -149,7 +177,7 @@ class Esecutore:
         self._usato_s = 0.0
         self._inizio = time.monotonic()
         self._processo = subprocess.Popen(
-            [sys.executable, "-I", "-B", str(SCRIPT), json.dumps(self._limiti_per_il_processo())],
+            [sys.executable, "-I", "-B", str(SCRIPT), json.dumps(self.limiti.per_il_processo())],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             cwd=self._cartella, env=ambiente_vuoto(),
             start_new_session=(sys.platform != "win32"),  # un gruppo di processi da chiudere tutto insieme
@@ -163,9 +191,6 @@ class Esecutore:
         threading.Thread(target=_leggi, args=(self._processo.stdout, self._messaggi, self._avvio, massimo),
                          daemon=True).start()
 
-    def _limiti_per_il_processo(self) -> dict:
-        return {"memoria_mb": self.limiti.memoria_mb, "cpu_s": self.limiti.cpu_s,
-                "max_caratteri": self.limiti.max_caratteri}
 
     # --- canali ---------------------------------------------------------------
 
@@ -256,6 +281,11 @@ class Esecutore:
         return self._limite
 
     @property
+    def limiti_attivi(self) -> dict | None:
+        """Stato dei limiti in questo processo ({limite: "attivo" o "non attivo: motivo"}), quando è pronto."""
+        return self._avvio.limiti
+
+    @property
     def attivo(self) -> bool:
         return self._processo.poll() is None
 
@@ -280,6 +310,7 @@ class _Avvio:
     def __init__(self):
         self.finito = threading.Event()
         self.pronto = False
+        self.limiti = None  # stato dei limiti nel processo, come lo riferisce il processo stesso
 
 
 def _invia_dati(stdin, dati: bytes) -> None:
@@ -309,6 +340,7 @@ def _leggi(flusso, messaggi: queue.Queue, avvio: _Avvio, massimo: int) -> None:
                 messaggio = {"esito": "protocollo"}
             if messaggio.get("esito") == "pronto" and not avvio.finito.is_set():
                 avvio.pronto = True
+                avvio.limiti = messaggio.get("limiti")
                 avvio.finito.set()
             else:
                 messaggi.put(messaggio)

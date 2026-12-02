@@ -18,7 +18,7 @@ import psutil
 import pytest
 from langchain_experimental.tools.python.tool import PythonAstREPLTool, sanitize_input
 
-from esecutore import Esecutore, Limiti, ambiente_vuoto
+from esecutore import Esecutore, Limiti, ambiente_vuoto, verifica_limiti
 from test_strumento_codice import CASI
 
 SOLO_LINUX = pytest.mark.skipif(not sys.platform.startswith("linux"),
@@ -240,12 +240,81 @@ def test_limiti_dalle_variabili_d_ambiente(monkeypatch):
     assert limiti.timeout_totale_s == 60
 
 
-def test_descrizione_dei_limiti_dice_cosa_non_e_attivo():
-    testo = Limiti().descrizione()
-    if sys.platform.startswith("linux"):
-        assert "memoria 256 MB" in testo and "nessuna scrittura di file" in testo
-    else:
-        assert "NON attivi" in testo
+# --- Limiti che il sistema potrebbe non permettere (per esempio su Render) ---------------
+
+class RisorseFinte:
+    """Al posto del modulo resource: registra i limiti e rifiuta quelli indicati (come un sistema che non li permette)."""
+    RLIMIT_AS, RLIMIT_CPU, RLIMIT_FSIZE, RLIMIT_CORE = "AS", "CPU", "FSIZE", "CORE"
+
+    def __init__(self, rifiuta=()):
+        self.rifiuta, self.applicati = set(rifiuta), {}
+
+    def setrlimit(self, nome, valori):
+        if nome in self.rifiuta:
+            raise ValueError("not allowed to raise maximum limit")
+        self.applicati[nome] = valori
+
+
+class SegnaliFinti:
+    """Al posto del modulo signal: niente cambia davvero nel processo dei test."""
+    SIGXFSZ, SIG_DFL, SIGKILL = 25, 0, 9
+
+    def __init__(self):
+        self.impostati = {}
+
+    def signal(self, numero, gestore):
+        self.impostati[numero] = gestore
+
+
+def test_limiti_rifiutati_dal_sistema_non_fermano_il_processo():
+    import processo_codice
+    risorse, segnali = RisorseFinte(rifiuta={"AS", "FSIZE"}), SegnaliFinti()
+    stato = processo_codice.applica_limiti(Limiti().per_il_processo(), risorse=risorse, prctl=lambda *a: -1,
+                                           segnali=segnali, linux=True)
+    assert stato["memoria"] == "non attivo: ValueError: not allowed to raise maximum limit"
+    assert stato["file"].startswith("non attivo: ValueError")
+    assert stato["chiusura_con_il_data_agent"].startswith("non attivo: OSError")
+    assert stato["cpu"] == "attivo"  # gli altri si applicano comunque
+    assert risorse.applicati["CPU"] == (20, 21)
+
+
+def test_limiti_permessi_tutti_attivi():
+    import processo_codice
+    risorse, segnali, chiamate = RisorseFinte(), SegnaliFinti(), []
+    stato = processo_codice.applica_limiti(Limiti().per_il_processo(), risorse=risorse,
+                                           prctl=lambda *a: chiamate.append(a) or 0, segnali=segnali, linux=True)
+    assert stato == dict.fromkeys(processo_codice.LIMITI_DEL_PROCESSO, "attivo")
+    assert risorse.applicati == {"AS": (256 * 1024 ** 2, 256 * 1024 ** 2), "CPU": (20, 21), "FSIZE": (0, 0), "CORE": (0, 0)}
+    assert segnali.impostati == {25: 0}         # SIGXFSZ al comportamento di default
+    assert chiamate == [(1, 9, 0, 0, 0)]        # PR_SET_PDEATHSIG con SIGKILL
+
+
+def test_limiti_fuori_da_linux():
+    import processo_codice
+    stato = processo_codice.applica_limiti(Limiti().per_il_processo(), linux=False)
+    assert set(stato.values()) == {"non attivo: solo Linux"}
+
+
+def test_verifica_dei_limiti_e_descrizione():
+    stato = verifica_limiti(Limiti())
+    atteso = "attivo" if sys.platform.startswith("linux") else "non attivo: solo Linux"
+    assert stato == dict.fromkeys(("memoria", "cpu", "file", "chiusura_con_il_data_agent"), atteso)
+    testo = Limiti().descrizione(stato)
+    assert "timeout 20 s per esecuzione: attivo" in testo and "output massimo 10000 caratteri: attivo" in testo
+    assert f"memoria 256 MB: {atteso}" in testo and f"chiusura se il data agent muore: {atteso}" in testo
+
+
+def test_verifica_che_non_riesce_non_ferma_niente(monkeypatch, tmp_path):
+    import esecutore
+    monkeypatch.setattr(esecutore, "SCRIPT", tmp_path / "non_esiste.py")
+    stato = verifica_limiti(Limiti())
+    assert all(valore.startswith("non verificabile") for valore in stato.values())
+
+
+def test_ogni_processo_riferisce_i_suoi_limiti(dati_puliti):
+    with Esecutore(dati_puliti, VELOCE) as esecutore:
+        esecutore.esegui("1")
+        assert esecutore.limiti_attivi == verifica_limiti(VELOCE)
 
 
 # --- Solo Linux: limiti del modulo resource (si eseguono in Docker) ----------------

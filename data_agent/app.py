@@ -46,7 +46,7 @@ from briefing import (REGOLE_BRIEFING, REGOLE_CONFRONTO, REGOLE_SOGLIE, confront
                       kpi_periodo, prepara_briefing, soglie_superate, testo_confronto, testo_kpi, testo_soglie)
 from database import Database
 from date_scenario import date_riferimento, date_scenario
-from esecutore import Esecutore, Limiti
+from esecutore import Esecutore, Limiti, verifica_limiti
 from grafici import disegna_grafico, estrai_blocco_grafico
 from pulizia import riepilogo_pulizia
 from pulizia_grafici import avvia_pulizia, ferma_pulizia, intervallo_da_env
@@ -88,17 +88,28 @@ for _nome in VARIABILI_PUBBLICHE:
 
 
 
-def memoria_non_ispezionabile() -> bool:
+def memoria_non_ispezionabile(linux: bool | None = None, prctl=None) -> str:
     """Linux: PR_SET_DUMPABLE a 0. La memoria del processo (/proc/<pid>/mem) e le sue variabili
     d'ambiente (/proc/<pid>/environ) diventano leggibili solo da root, anche per i processi dello
-    stesso utente, come quello che esegue il codice dell'agente: qui c'è la chiave OpenAI."""
-    if not sys.platform.startswith("linux"):
-        return False
-    import ctypes
-    return ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) == 0  # 4 = PR_SET_DUMPABLE
+    stesso utente, come quello che esegue il codice dell'agente: qui c'è la chiave OpenAI.
+    Restituisce "attivo" oppure "non attivo: motivo"; se il sistema non lo permette il servizio parte
+    comunque (lo dice la riga di log all'avvio). linux e prctl si passano solo nei test."""
+    if linux is None:
+        linux = sys.platform.startswith("linux")
+    if not linux:
+        return "non attivo: solo Linux"
+    try:
+        import ctypes
+        funzione = prctl or ctypes.CDLL(None, use_errno=True).prctl
+        if funzione(4, 0, 0, 0, 0) != 0:  # 4 = PR_SET_DUMPABLE
+            return f"non attivo: prctl(PR_SET_DUMPABLE) rifiutata (errno {ctypes.get_errno()})"
+    except (OSError, AttributeError, TypeError) as errore:
+        return f"non attivo: {type(errore).__name__}: {errore}"
+    return "attivo"
 
 
-MEMORIA_PROTETTA = memoria_non_ispezionabile()
+PROTEZIONE_MEMORIA = memoria_non_ispezionabile()
+MEMORIA_PROTETTA = PROTEZIONE_MEMORIA == "attivo"
 
 # La chiave resta solo in questa variabile e si passa esplicitamente a ChatOpenAI.
 # Se fosse impostata anche nella shell, la si toglie comunque da os.environ.
@@ -267,6 +278,21 @@ class StrumentoCodiceIsolato(PythonAstREPLTool):
         return self._esecutore.esegui(query)
 
 
+def registra_limiti(limiti: Limiti) -> dict:
+    """Riga di log all'avvio: dove gira il codice del pandas agent e, limite per limite, "attivo" oppure
+    "non attivo: motivo". I limiti del processo si provano davvero (verifica_limiti); uno che il sistema non
+    permette non ferma il servizio. Livello warning se qualcosa non è attivo (per esempio su Windows)."""
+    stato = verifica_limiti(limiti)
+    tutto = {**stato, "memoria_del_data_agent_protetta": PROTEZIONE_MEMORIA}
+    non_attivi = [nome for nome, valore in tutto.items() if valore != "attivo"]
+    logger.log(logging.WARNING if non_attivi else logging.INFO,
+               "codice del pandas agent in un processo separato: %s; memoria del data agent protetta "
+               "(PR_SET_DUMPABLE): %s; analisi in contemporanea %d, attesa massima in coda %g s",
+               limiti.descrizione(stato), PROTEZIONE_MEMORIA, ANALISI_IN_CONTEMPORANEA, ATTESA_MAX_ANALISI_S,
+               extra={"limiti": tutto, "limiti_non_attivi": non_attivi})
+    return tutto
+
+
 @asynccontextmanager
 async def ciclo_di_vita(app: FastAPI):
     """All'avvio controlla la configurazione, carica e pulisce i dati una sola volta."""
@@ -285,12 +311,7 @@ async def ciclo_di_vita(app: FastAPI):
         raise
     stato["testo_prompt"] = PERCORSO_PROMPT.read_text(encoding="utf-8")
     stato["scenari"] = json.loads(PERCORSO_SCENARI.read_text(encoding="utf-8"))
-    # Dove gira il codice scritto dal pandas agent e con quali limiti (su Windows solo i timeout)
-    limiti = Limiti.da_env()
-    logger.log(logging.INFO if sys.platform.startswith("linux") else logging.WARNING,
-               "codice del pandas agent in un processo separato: %s; analisi in contemporanea %d, attesa massima "
-               "in coda %g s; memoria del data agent protetta (PR_SET_DUMPABLE): %s", limiti.descrizione(),
-               ANALISI_IN_CONTEMPORANEA, ATTESA_MAX_ANALISI_S, "sì" if MEMORIA_PROTETTA else "no (solo Linux)")
+    registra_limiti(Limiti.da_env())
     # Grafici più vecchi di 24 ore: un giro subito e poi uno ogni PULIZIA_GRAFICI_MINUTI
     pulizia = avvia_pulizia(CARTELLA_GRAFICI, intervallo_da_env())
     try:
